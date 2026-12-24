@@ -60,7 +60,8 @@ def record_job(
                     source=source,
                     destination=destination,
                     counts=counts,
-                    items=trim_items(items or ()),
+                    # Every handoff item is an input, not just a history sample.
+                    items=list(items or ()) if type == "select_handoff" else trim_items(items or ()),
                     context=context,
                     folders=folders,
                 )

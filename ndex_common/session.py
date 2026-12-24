@@ -19,7 +19,7 @@ from ndex_common.settings import atomic_update, data_dir, load_all
 
 KIND = "ndex.session"
 SCHEMA_VERSION = 1
-APPS = ("ndex_one", "image_manager", "auto_selector", "frame")
+APPS = ("ndex_one", "image_manager", "auto_selector", "raw", "frame")
 
 _LEGACY_FOLDERS = {
     "ndex_one": (("destination", ("last_destination",)), ("source", ("last_source",))),
@@ -29,6 +29,7 @@ _LEGACY_FOLDERS = {
         ("raw_source", ("last_raw_source",)),
         ("work", ("last_work_folder",)),
     ),
+    "raw": (("source", ("last_source",)),),
     "frame": (("source", ("last_source",)), ("output", ("last_output",))),
 }
 
@@ -203,7 +204,7 @@ def launch_args(document: dict[str, Any]) -> list[str]:
         _add_existing_dir(args, "--source", folders.get("source"))
         _add_existing_dir(args, "--destination", folders.get("destination"))
         return args
-    if app == "image_manager":
+    if app in ("image_manager", "raw"):
         _add_existing_dir(args, "--source", folders.get("source"))
         return args
     if app == "auto_selector":

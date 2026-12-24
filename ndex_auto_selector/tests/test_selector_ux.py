@@ -305,6 +305,14 @@ class SelectorUxAppTests(unittest.TestCase):
         self.assertEqual(str(self.app.selected_entry.cget("textvariable")), str(self.app.selected_jpg_var))
         self.assertFalse(self.app.use_folder_button.winfo_manager())
 
+    def test_open_work_folder_in_raw_editor_after_extraction(self):
+        result = CopyResult(total=1, copied=1)
+        dialog = tk_app.CopyDoneDialog(self.app, result, str(self.work), lambda: None)
+        with patch("ndex_common.launch.launch_app", return_value=True) as launch:
+            dialog.open_raw(str(self.work))
+        launch.assert_called_once_with("raw", ["--open", "--source", str(self.work)])
+        self.assertFalse(dialog.winfo_exists())
+
     def test_completion_dialog_after_copy(self):
         self._analyze()
         with patch.object(self.app, "_save_settings"), \

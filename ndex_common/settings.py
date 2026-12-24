@@ -6,7 +6,7 @@ Layout:
 - Top-level flat keys belong to NDEX One (legacy layout, kept for
   backward compatibility with existing user settings).
 - Other apps use namespaced sections: ``"image_manager": {...}``,
-  ``"auto_selector": {...}``, ``"frame": {...}``, ``"launcher": {...}``,
+  ``"auto_selector": {...}``, ``"raw": {...}``, ``"frame": {...}``, ``"launcher": {...}``,
   ``"ndex_one": {...}``, and ``"shared": {...}`` for cross-app values.
 - ``schema_version`` records which layout migrations have been applied.
 
@@ -30,7 +30,7 @@ from ndex_common.locking import file_lock
 
 APP_NAME = "NDEX"
 SCHEMA_VERSION = 1
-SECTION_KEYS = ("shared", "image_manager", "auto_selector", "frame", "launcher", "ndex_one")
+SECTION_KEYS = ("shared", "image_manager", "auto_selector", "raw", "frame", "launcher", "ndex_one")
 
 
 def data_dir() -> Path:

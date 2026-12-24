@@ -4,7 +4,10 @@
 
 **공개 베타 · 0.9.6**
 
-사진 작업 흐름(백업 → 선별 → 원본 추출 → 프레임·내보내기)을 위한 Windows 데스크톱 유틸리티입니다.
+사진 작업 흐름(백업 → 선별 → 원본 추출 → RAW 편집 → 프레임·내보내기)을 위한 Windows 데스크톱 유틸리티입니다.
+
+**소스 및 미리보기 빌드**에는 NDEX RAW가 4단계로 추가됐습니다. 기존 공개 베타 0.9.6 다운로드는 종전 4단계 구성입니다. 미리보기에서는 `Apps\NDEX_RAW.exe`를 열거나 소스에서 `python -m ndex_raw`를 실행하세요.
+
 각 앱은 혼자 실행할 수 있고, XMP 사이드카와 공용 설정으로 연동됩니다. Evoto 7.3.5에서 RAW XMP 별점과 명시적 다시 읽기를 확인했습니다. NDEX의 사용자 정의 라벨·Pick은 Evoto 색상·선택 플래그로 변환되지 않으며, Lightroom 연동은 아직 검증하지 않았습니다.
 
 지금은 **공개 베타**이며 1.0 안정판이 아닙니다. EXE는 코드 서명이 없어서 Windows SmartScreen이 경고할 수 있습니다. 안정 릴리스 전에 더 바뀔 수 있습니다.
@@ -64,10 +67,11 @@ one-file EXE는 처음 실행 시 압축 해제 때문에 몇 초 걸릴 수 있
 
 | 앱 | 역할 |
 | --- | --- |
-| **NDEX Launcher** | 워크플로 허브 — 4단계 대시보드, 최근 세션 이어가기, 개별 앱 실행 |
+| **NDEX Launcher** | 5단계 대시보드, 최근 세션 이어가기, 개별 앱 실행 |
 | **NDEX One** | 카메라/SD 카드 → 날짜 구조 백업. 원자적 복사, size/SHA-256 검증, 해시 기반 중복 스킵 |
 | **NDEX Image Manager** | JPG/RAW 페어 브라우징, Pick/별점, 셀렉 백업, XMP export |
 | **NDEX Auto Selector** | 셀렉 JPG로 RAW 원본 매칭·복제 + XMP 표시 (JPG 별점 승계 지원) |
+| **NDEX RAW** | 필름스트립·보정 동기화, 100% 검사, 톤·색상·마스크 편집, PNG/JPEG 일괄 출력 |
 | **NDEX Frame** | 완성된 Master를 자르지 않고 캔버스에 배치하고, 색 관리된 Instagram용 JPEG/PNG/WebP를 내보냄 |
 
 지원 RAW: CR3 · CR2 · CRW · ARW · SRF · SR2 · NEF · NRW · DNG (Auto Selector)  
@@ -86,10 +90,16 @@ Camera/SD ─▶ NDEX One ─▶ 날짜 백업 라이브러리
                               ▼
                      NDEX Auto Selector ─▶ 작업폴더 (RAW + XMP)
                               ▼
-                       Lightroom / Evoto
+                          NDEX RAW ─▶ PNG / JPEG
                               ▼
                           NDEX Frame ─▶ Instagram 배포본
 ```
+
+## NDEX RAW
+
+Auto Selector에서 **NDEX RAW에서 열기**를 누르면 추출 폴더를 엽니다. RAW에서 만든 선형 RGB를 미리보기와 원본 해상도 출력에 함께 사용합니다. 보정값은 PC에 따로 저장되고 원본과 XMP는 유지됩니다. 보정은 파일 내용으로 식별하므로 같은 파일을 복제하면 보정도 공유합니다. 기존 사진은 이동 전 원래 위치에서 한 번 열어 주세요.
+
+필름스트립에서 XMP 별점을 필터링하고 Ctrl·Shift로 여러 장을 선택해 보정을 동기화하세요. 100% 보기와 히스토그램으로 결과를 확인하고 색상 탭과 마스크 탭에서 조절할 수 있습니다. **일괄 내보내기**에서 선택한 사진 또는 전체를 16비트 PNG나 JPEG로 저장하고 완성된 PNG들을 Frame에 전달할 수 있습니다. 명령줄 예시는 `python -m ndex_raw --source INPUT --batch OUTPUT --frame`입니다. 자세한 사용법은 소스의 `ndex_raw/README.md` 또는 미리보기의 `Docs/NDEX_RAW.md`에 있습니다.
 
 ## NDEX Frame
 
@@ -109,7 +119,7 @@ Preview와 Export는 같은 자르지 않는(FIT) 배치를 사용합니다. Fra
 Frame 데이터: `%LOCALAPPDATA%\NDEX\Frame\`  
 공통 설정 `frame` 섹션: `%LOCALAPPDATA%\NDEX\config\settings.json`
 
-## 패키지 구성 (설치본·포터블)
+## 공개 베타 0.9.6 패키지 구성 (설치본·포터블)
 
 ```
 NDEX_v0.9.6\                  설치 위치: C:\Program Files\NDEX\
@@ -136,7 +146,7 @@ NDEX_v0.9.6\                  설치 위치: C:\Program Files\NDEX\
 
 ## 빌드
 
-Windows, Python 3.10+, `pip install -r requirements.txt` (Pillow, PySide6), PyInstaller 6.11.1. 설치본은 Inno Setup (`ISCC`)이 필요합니다.
+Windows, Python 3.10+, `pip install -r requirements.lock` (Pillow, PySide6, NumPy, rawpy, lensfunpy), PyInstaller 6.11.1. 설치본은 Inno Setup (`ISCC`)이 필요합니다. `-Preview`를 사용하면 `release\NDEX_preview\`에 별도 포터블 빌드를 생성합니다.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build_all.ps1
@@ -150,6 +160,7 @@ python -m ndex_launcher.main
 python main.py
 python -m dsb_image_manager.main
 python -m ndex_auto_selector.main
+python -m ndex_raw
 python -m ndex_frame
 ```
 
@@ -160,6 +171,7 @@ python -m unittest discover -s tests
 python -m unittest discover -s dsb_image_manager\tests
 python -m unittest discover -s ndex_auto_selector\tests
 python -m unittest discover -s ndex_launcher\tests
+python -m unittest discover -s ndex_raw\tests
 python -m unittest discover -s ndex_frame\tests
 powershell -ExecutionPolicy Bypass -File .\ndex_frame\tests\smoke_packaged.ps1
 ```
@@ -171,6 +183,7 @@ ndex_common/          공유 모듈 — xmp · rating · launch · settings · b
 src/ + main.py        NDEX One
 dsb_image_manager/    NDEX Image Manager
 ndex_auto_selector/   NDEX Auto Selector
+ndex_raw/             NDEX RAW
 ndex_frame/           NDEX Frame
 ndex_launcher/        NDEX Launcher
 build/, *_package.ps1 PyInstaller / Inno Setup

@@ -60,14 +60,16 @@ class PackagingScriptTests(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertIn(token, script)
 
-    def test_release_builder_includes_frame_as_fourth_of_five_apps(self) -> None:
+    def test_release_builder_includes_frame_as_fifth_of_six_apps(self) -> None:
         script = (REPO_ROOT / "build_all.ps1").read_text(encoding="utf-8")
-        self.assertIn("[1/5]", script)
-        self.assertIn("[2/5]", script)
-        self.assertIn("[3/5]", script)
-        self.assertIn("[4/5]", script)
-        self.assertIn("[5/5]", script)
-        self.assertNotIn("[1/4]", script)
+        self.assertIn("[1/6]", script)
+        self.assertIn("[2/6]", script)
+        self.assertIn("[3/6]", script)
+        self.assertIn("[4/6]", script)
+        self.assertIn("[5/6]", script)
+        self.assertIn("[6/6]", script)
+        self.assertIn(r"ndex_raw\build_package.ps1", script)
+        self.assertIn(r'Target = "Apps\NDEX_RAW.exe"', script)
         self.assertIn(r"ndex_frame\build_package.ps1", script)
         self.assertIn(r'@{ Source = "ndex_frame\dist\NDEX_Frame.exe"; Target = "Apps\NDEX_Frame.exe" }', script)
         self.assertIn(r'Target = "Apps\NDEX_One.exe"', script)
@@ -111,7 +113,8 @@ class PackagingScriptTests(unittest.TestCase):
         self.assertIn("1. Backup - NDEX One", script)
         self.assertIn("2. Select & Rate - Image Manager", script)
         self.assertIn("3. Extract - Auto Selector", script)
-        self.assertIn("4. Frame & Export - NDEX Frame", script)
+        self.assertIn("4. Develop - NDEX RAW", script)
+        self.assertIn("5. Frame & Export - NDEX Frame", script)
         self.assertIn(f"NDEX_Setup_{version}", script)
         self.assertIn("AppVerName={#MyAppName} {#MyAppVersion} Beta", script)
         self.assertNotIn(r"dist\NDEX_One\*", script)

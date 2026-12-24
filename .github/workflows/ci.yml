@@ -33,4 +33,5 @@ jobs:
           python -m unittest discover -s dsb_image_manager/tests -v
           python -m unittest discover -s ndex_auto_selector/tests -v
           python -m unittest discover -s ndex_launcher/tests -v
+          python -m unittest discover -s ndex_raw/tests -v
           python -m unittest discover -s ndex_frame/tests -v

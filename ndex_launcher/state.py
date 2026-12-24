@@ -105,10 +105,17 @@ def gather_workflow_state() -> list[StepState]:
             description=_("Match selected JPGs to RAW masters and write XMP."),
         ),
         StepState(
-            key="frame",
-            title=_("4. Frame & Export - NDEX Frame"),
-            short_title=_("Frame & Export"),
+            key="raw",
+            title=_("4. Develop - NDEX RAW"),
+            short_title=_("Develop RAW"),
             number="04",
+            description=_("Adjust light and color, straighten and crop RAW files."),
+        ),
+        StepState(
+            key="frame",
+            title=_("5. Frame & Export - NDEX Frame"),
+            short_title=_("Frame & Export"),
+            number="05",
             description=_("Place masters on a crop-free canvas for Instagram."),
         ),
     ]

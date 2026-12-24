@@ -4,6 +4,39 @@ NDEX Frame (and the NDEX portable release) bundles the following third-party
 components. Versions below are the exact packages resolved by the build
 environment used to package this release.
 
+## NDEX RAW
+
+The Windows Python 3.12 build uses [rawpy 0.28.0](https://github.com/letmaik/rawpy)
+under MIT, its [LibRaw 0.22.2](https://www.libraw.org/download) runtime under
+LGPL 2.1 and [NumPy 2.4.6](https://numpy.org/) under BSD 3-Clause.
+The Python 3.10 build uses rawpy 0.27.1 and NumPy 2.2.6. See the bundled
+license texts in `Docs/Licenses/rawpy` and `Docs/Licenses/numpy`, including
+notices for the libraries shipped in those wheels. NDEX RAW also uses the
+Qt, PySide6, shiboken6 and Pillow components described below.
+
+Local Bayer noise reduction uses the [OpenVINO runtime](https://github.com/openvinotoolkit/openvino)
+2026.5.1 (2026.4.1 for Python 3.10) under Apache 2.0. The portable build
+includes the CPU and Intel GPU plugins. The license and runtime notices,
+including oneDNN and oneTBB, are in `Docs/Licenses/openvino`. The network
+weights are trained by the NDEX project on procedurally generated data.
+
+For RAW camera and lens metadata, the Windows build includes the project's
+bundled [ExifTool 13.55](https://exiftool.org/) by Phil Harvey. The Windows
+package's license files are included in `Docs/Licenses/exiftool`.
+
+Automatic lens corrections use [lensfunpy 1.18.0](https://pypi.org/project/lensfunpy/1.18.0/)
+(MIT), [Lensfun 0.3.4](https://github.com/lensfun/lensfun/tree/v0.3.4)
+(LGPL 3.0), and the unmodified camera and lens database distributed with
+lensfunpy, by [Lensfun contributors](https://github.com/lensfun/lensfun/tree/master/data/db)
+([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)).
+The Windows wheel also includes [GLib](https://gitlab.gnome.org/GNOME/glib/-/tree/2.86.3),
+[libiconv and libcharset](https://www.gnu.org/software/libiconv/),
+[libintl](https://www.gnu.org/software/gettext/) and
+[PCRE2](https://github.com/PCRE2Project/pcre2/tree/pcre2-10.47).
+License texts are included in `Docs/Licenses/lensfunpy`.
+The Sony ARW metadata interpretation follows the fixed-point conventions
+described in [RawTherapee's lens metadata implementation](https://github.com/RawTherapee/RawTherapee/blob/dev/rtengine/lensmetadata.cc).
+
 ## PySide6 6.11.2
 
 - Package: `PySide6==6.11.2`

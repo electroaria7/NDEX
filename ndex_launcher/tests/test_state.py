@@ -77,13 +77,14 @@ class LauncherStateTests(unittest.TestCase):
 
         self.assertEqual(
             [step.key for step in steps],
-            ["ndex_one", "image_manager", "auto_selector", "frame"],
+            ["ndex_one", "image_manager", "auto_selector", "raw", "frame"],
         )
         self.assertEqual(steps[0].status_text, "No previous session")
         self.assertEqual(steps[1].launch_args, ["--open"])
         self.assertEqual(steps[2].launch_args, ["--open"])
-        self.assertEqual(steps[3].launch_args, ["--open"])
-        self.assertEqual(steps[3].title, "4. Frame & Export - NDEX Frame")
+        self.assertEqual(steps[4].launch_args, ["--open"])
+        self.assertEqual(steps[3].title, "4. Develop - NDEX RAW")
+        self.assertEqual(steps[4].title, "5. Frame & Export - NDEX Frame")
 
     def test_gather_state_builds_handoff_args(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -100,11 +101,13 @@ class LauncherStateTests(unittest.TestCase):
                     "last_selected_jpg": str(selects),
                     "last_raw_source": str(raw),
                 },
+                "raw": {"last_source": str(raw)},
                 "frame": {"last_source": str(masters)},
             }
             with patch.object(launcher_state, "load_all", return_value=data):
                 steps = launcher_state.gather_workflow_state()
 
+            self.assertEqual(steps[3].launch_args, ["--open", "--source", str(raw)])
             self.assertTrue(steps[0].has_session)
             self.assertEqual(
                 steps[1].launch_args, ["--open", "--source", str(backup)]
@@ -114,7 +117,7 @@ class LauncherStateTests(unittest.TestCase):
                 ["--open", "--selected-jpg", str(selects), "--raw-source", str(raw)],
             )
             self.assertEqual(
-                steps[3].launch_args, ["--open", "--source", str(masters)]
+                steps[4].launch_args, ["--open", "--source", str(masters)]
             )
 
     def test_frame_continue_prefers_handoff_file(self) -> None:
@@ -136,9 +139,9 @@ class LauncherStateTests(unittest.TestCase):
             with patch.object(launcher_state, "load_all", return_value=data):
                 steps = launcher_state.gather_workflow_state()
 
-        self.assertTrue(steps[3].has_session)
-        self.assertEqual(steps[3].launch_args[:3], ["--open", "--handoff", str(handoff)])
-        self.assertEqual(steps[3].status_text, f"Last handoff: {handoff.name}")
+        self.assertTrue(steps[4].has_session)
+        self.assertEqual(steps[4].launch_args[:3], ["--open", "--handoff", str(handoff)])
+        self.assertEqual(steps[4].status_text, f"Last handoff: {handoff.name}")
 
     def test_frame_status_reports_missing_folder_when_handoff_is_stale(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -159,19 +162,19 @@ class LauncherStateTests(unittest.TestCase):
             with patch.object(launcher_state, "load_all", return_value=data):
                 steps = launcher_state.gather_workflow_state()
 
-        self.assertFalse(steps[3].has_session)
-        self.assertEqual(steps[3].launch_args, ["--open"])
-        self.assertIn("missing", steps[3].status_text)
+        self.assertFalse(steps[4].has_session)
+        self.assertEqual(steps[4].launch_args, ["--open"])
+        self.assertIn("missing", steps[4].status_text)
 
     def test_frame_launch_skips_missing_source_folder(self) -> None:
         data = {"frame": {"last_source": "Z:/definitely/not/here"}}
         with patch.object(launcher_state, "load_all", return_value=data):
             steps = launcher_state.gather_workflow_state()
 
-        self.assertEqual(steps[3].key, "frame")
-        self.assertFalse(steps[3].has_session)
-        self.assertEqual(steps[3].launch_args, ["--open"])
-        self.assertIn("missing", steps[3].status_text)
+        self.assertEqual(steps[4].key, "frame")
+        self.assertFalse(steps[4].has_session)
+        self.assertEqual(steps[4].launch_args, ["--open"])
+        self.assertIn("missing", steps[4].status_text)
 
     def test_cards_show_the_latest_job_per_app(self) -> None:
         backup = _report("ndex_one", "backup", "2026-09-01T09:00:00Z", {"copied": 10})
@@ -190,7 +193,7 @@ class LauncherStateTests(unittest.TestCase):
 
         self.assertEqual(steps[0].last_result, newer_backup)
         self.assertIn("42 copied, 1 failed", steps[0].result_text)
-        self.assertIn("5 copied", steps[3].result_text)
+        self.assertIn("5 copied", steps[4].result_text)
         self.assertEqual(steps[1].result_text, "No job results yet")
 
     def test_frame_app_command_is_registered(self) -> None:

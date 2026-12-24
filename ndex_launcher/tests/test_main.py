@@ -21,7 +21,7 @@ class LauncherLayoutTests(unittest.TestCase):
             "launch_args": ["--continue"],
         }
         fields.update(overrides)
-        return [StepState(key=str(i), title=f"{i}. Backup", **fields) for i in range(4)]
+        return [StepState(key=str(i), title=f"{i}. Backup", **fields) for i in range(5)]
 
     def _assert_cards_fit(self, app) -> None:
         canvas_height = app._canvas.winfo_height()
@@ -93,30 +93,33 @@ class LauncherLayoutTests(unittest.TestCase):
         self.assertFalse(uses_compact_card_layout(1040))
         self.assertTrue(uses_compact_card_layout(1040, required_width=1200))
 
-    def test_creates_four_workflow_cards(self) -> None:
+    def test_creates_five_workflow_cards(self) -> None:
         app = LauncherApp()
         self.addCleanup(app.destroy)
         app.update_idletasks()
 
         self.assertEqual(
             list(app._cards),
-            ["ndex_one", "image_manager", "auto_selector", "frame"],
+            ["ndex_one", "image_manager", "auto_selector", "raw", "frame"],
         )
 
     def test_one_row_layout_is_used_when_all_headings_fit(self) -> None:
         app = LauncherApp()
         self.addCleanup(app.destroy)
-        for size in ("1040x620", "1200x680"):
+        # Windows caps a window near the screen size unless maxsize says otherwise.
+        app.maxsize(1600, 900)
+        for size in ("1280x620", "1440x680"):
             with self.subTest(size=size):
                 app.geometry(size)
                 app.update()
+                self.assertEqual(app.winfo_width(), int(size.split("x")[0]))
                 rows = {int(card.grid_info()["row"]) for card in app._cards.values()}
                 columns = [int(app._cards[key].grid_info()["column"]) for key in app._cards]
                 self.assertEqual(rows, {0})
-                self.assertEqual(columns, [0, 2, 4, 6])
-                self.assertEqual(len(app._arrows), 3)
+                self.assertEqual(columns, [0, 2, 4, 6, 8])
+                self.assertEqual(len(app._arrows), 4)
 
-    def test_below_the_threshold_uses_two_by_two_grid_without_arrows(self) -> None:
+    def test_below_the_threshold_uses_compact_grid_without_arrows(self) -> None:
         app = LauncherApp()
         self.addCleanup(app.destroy)
         app.update_idletasks()
@@ -126,7 +129,7 @@ class LauncherLayoutTests(unittest.TestCase):
             (int(app._cards[key].grid_info()["row"]), int(app._cards[key].grid_info()["column"]))
             for key in app._cards
         ]
-        self.assertEqual(positions, [(0, 0), (0, 1), (1, 0), (1, 1)])
+        self.assertEqual(positions, [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1)])
         self.assertEqual(app._arrows, [])
 
     def test_large_fonts_reflow_cards_and_keep_titles_and_actions_reachable(self) -> None:

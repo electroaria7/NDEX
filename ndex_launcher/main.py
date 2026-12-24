@@ -21,9 +21,11 @@ from ndex_common.theme import (
 
 from ndex_launcher.state import StepState, gather_workflow_state
 
-# Four cards need room for the headings as well as their bodies. Larger fonts
+# Cards need room for the headings as well as their bodies. Larger fonts
 # can raise this threshold further through the measured heading widths.
 COMPACT_LAYOUT_WIDTH = 1000
+
+
 def tagline() -> str:
     return _("Start with 01 Backup. Each step hands its folder to the next.")
 
@@ -36,7 +38,7 @@ class LauncherApp(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(NDEX_LAUNCHER_TITLE)
-        self.geometry("1040x620")
+        self.geometry("1180x620")
         self.minsize(880, 520)
         self.resizable(True, True)
         self.brand_images: list[tk.PhotoImage] = []
@@ -46,6 +48,7 @@ class LauncherApp(tk.Tk):
         self._cards: dict[str, ttk.Frame] = {}
         self._arrows: list[ttk.Label] = []
         self._compact_layout: bool | None = None
+        self._compact_columns = 0
         self._card_headings: dict[str, tuple[ttk.Label, ttk.Label]] = {}
         apply_tk_theme(self)
         self._build_ui()
@@ -178,24 +181,28 @@ class LauncherApp(tk.Tk):
 
     def _apply_card_layout(self, width: int) -> None:
         compact = uses_compact_card_layout(width, self._required_row_width())
-        if compact == self._compact_layout:
+        heading_width = max((number.winfo_reqwidth() + title.winfo_reqwidth() + 6
+                             for number, title in self._card_headings.values()), default=0)
+        columns = 3 if len(self._cards) > 4 and width >= 3 * (heading_width + 50) + 50 else 2
+        if compact == self._compact_layout and (not compact or columns == self._compact_columns):
             return
         self._compact_layout = compact
+        self._compact_columns = columns
         for card in self._cards.values():
             card.grid_forget()
         for arrow in self._arrows:
             arrow.destroy()
         self._arrows = []
-        for index in range(8):
+        for index in range(len(self._cards) * 2):
             self._body.columnconfigure(index, weight=0, uniform="")
             self._body.rowconfigure(index, weight=0)
 
         cards = list(self._cards.values())
         if compact:
-            positions = ((0, 0), (0, 1), (1, 0), (1, 1))
-            for card, (row, column) in zip(cards, positions, strict=False):
+            for index, card in enumerate(cards):
+                row, column = divmod(index, columns)
                 card.grid(row=row, column=column, sticky="nsew", padx=8, pady=8)
-            for column in (0, 1):
+            for column in range(columns):
                 self._body.columnconfigure(column, weight=1, uniform="steps")
             return
 
@@ -218,7 +225,8 @@ class LauncherApp(tk.Tk):
         )
         # Card padding, a little breathing room, the body margin, and arrows.
         arrow_font = tkfont.Font(self, font=style.lookup("Arrow.TLabel", "font"))
-        return max(COMPACT_LAYOUT_WIDTH, (heading_width + 40) * 4 + 32 + (arrow_font.measure("→") + 8) * 3)
+        count = len(self._cards)
+        return max(COMPACT_LAYOUT_WIDTH, (heading_width + 40) * count + 32 + (arrow_font.measure("→") + 8) * (count - 1))
 
     def refresh_status(self) -> None:
         steps = gather_workflow_state()
@@ -267,7 +275,7 @@ class LauncherApp(tk.Tk):
             justify="left",
         ).pack(anchor="w", pady=(0, 10))
 
-        # Buttons sit at the bottom so the four cards line up in the 1x4 row.
+        # Keep actions aligned across each row.
         buttons = ttk.Frame(card, style="CardInner.TFrame")
         buttons.pack(side=tk.BOTTOM, fill=tk.X, anchor="s")
         continue_label = _("Continue") if step.has_session else _("Open")
