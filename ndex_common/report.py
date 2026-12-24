@@ -31,6 +31,7 @@ APP_LABELS = {
     "ndex_one": "NDEX One",
     "image_manager": "Image Manager",
     "auto_selector": "Auto Selector",
+    "raw": "NDEX RAW",
     "frame": "NDEX Frame",
 }
 
@@ -52,6 +53,7 @@ def app_text(app: str) -> str:
         "ndex_one": _("NDEX One"),
         "image_manager": _("Image Manager"),
         "auto_selector": _("Auto Selector"),
+        "raw": "NDEX RAW",
         "frame": _("NDEX Frame"),
     }
     return names.get(app, app)
@@ -78,6 +80,7 @@ APP_TYPES = {
     "ndex_one": ("backup",),
     "image_manager": ("select_handoff", "backup", "export"),
     "auto_selector": ("extract",),
+    "raw": ("export",),
     "frame": ("export",),
 }
 

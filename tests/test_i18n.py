@@ -204,7 +204,7 @@ class ExtractorTests(unittest.TestCase):
 
     def test_default_sources_cover_every_app_root(self) -> None:
         names = {path.name for path in self.tool.default_roots()}
-        for expected in ("main.py", "src", "dsb_image_manager", "ndex_auto_selector", "ndex_frame",
+        for expected in ("main.py", "src", "dsb_image_manager", "ndex_auto_selector", "ndex_raw", "ndex_frame",
                          "ndex_launcher", "ndex_common"):
             self.assertIn(expected, names)
         self.assertTrue(self.tool.covers_default_set(self.tool.default_roots()))

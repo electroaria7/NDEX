@@ -239,7 +239,7 @@ class ChooseRawDialog(tk.Toplevel):
 
 
 class CopyDoneDialog(tk.Toplevel):
-    """Non-blocking completion message with the two obvious next steps."""
+    """Completion actions for the finished extraction."""
 
     def __init__(self, parent: tk.Misc, result: CopyResult, work_folder: str, on_results):
         super().__init__(parent)
@@ -282,6 +282,9 @@ class CopyDoneDialog(tk.Toplevel):
             )
         buttons = ttk.Frame(frame, style="CardInner.TFrame")
         buttons.pack(anchor="e", pady=(14, 0))
+        if result.copied or result.skipped:
+            ttk.Button(buttons, text=_("Open in NDEX RAW"),
+                       command=lambda: self.open_raw(work_folder)).pack(side=tk.LEFT, padx=(0, 8))
         open_button = ttk.Button(
             buttons, text=_("Open Work Folder"), style="Accent.TButton",
             command=lambda: (open_folder(work_folder), self.destroy()),
@@ -300,6 +303,17 @@ class CopyDoneDialog(tk.Toplevel):
         except tk.TclError:
             pass
         open_button.focus_set()
+
+    def open_raw(self, work_folder: str) -> None:
+        from ndex_common.launch import launch_app
+
+        try:
+            if launch_app("raw", ["--open", "--source", work_folder]):
+                self.destroy()
+                return
+            messagebox.showerror("NDEX RAW", _("Could not find the app executable. Build or install it first."))
+        except OSError as exc:
+            messagebox.showerror("NDEX RAW", str(exc))
 
 
 class AutoSelectorApp(tk.Tk):

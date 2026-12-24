@@ -121,10 +121,12 @@ class ScrollableFormTests(unittest.TestCase):
 
 
 class ThemedLauncherTests(unittest.TestCase):
+    @patch("ndex_common.i18n._messages", {})
     def test_workflow_cards_use_short_titles_and_accent_open(self) -> None:
         steps = gather_workflow_state()
-        self.assertEqual([step.short_title for step in steps], ["Backup", "Select & Rate", "Extract", "Frame & Export"])
-        self.assertEqual([step.number for step in steps], ["01", "02", "03", "04"])
+        self.assertEqual([step.short_title for step in steps],
+                         ["Backup", "Select & Rate", "Extract", "Develop RAW", "Frame & Export"])
+        self.assertEqual([step.number for step in steps], ["01", "02", "03", "04", "05"])
 
         app = LauncherApp()
         self.addCleanup(app.destroy)

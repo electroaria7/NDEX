@@ -1,0 +1,109 @@
+"""NDEX RAW desktop and headless entry point."""
+from __future__ import annotations
+
+import argparse
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+from PySide6.QtWidgets import QApplication
+
+from ndex_common import i18n
+from ndex_common.crashlog import install_crash_logging
+from ndex_raw import detail, engine
+from ndex_raw.recipes import initial_edit, recipe_path
+from ndex_raw.window import Window
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="NDEX RAW")
+    parser.add_argument("--open", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--source", type=Path, help="RAW file or folder")
+    parser.add_argument("files", type=Path, nargs="*")
+    parser.add_argument("--export", type=Path, help="Develop one file with saved edits into a new .png or .jpg")
+    override = parser.add_mutually_exclusive_group()
+    override.add_argument("--original", action="store_true", help="Ignore saved edits in headless export")
+    override.add_argument("--profile", choices=("neutral", "standard"), help="Override the export profile")
+    override.add_argument("--reference", type=Path, help="Match an uncropped rendering of the same RAW for export")
+    parser.add_argument("--no-distortion", action="store_true", help="Skip geometric lens correction")
+    parser.add_argument("--no-vignetting", action="store_true", help="Skip lens shading correction")
+    parser.add_argument("--no-chromatic-aberration", "--no-ca", action="store_true",
+                        help="Skip lateral chromatic aberration correction")
+    parser.add_argument("--no-axial-aberration", "--no-loca", action="store_true",
+                        help="Skip automatic purple and green axial fringe reduction")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--no-denoise", action="store_true", help="Skip all noise reduction")
+    mode.add_argument("--ai-denoise", nargs="?", const="auto", metavar="auto|0-100",
+                      help="Denoise Bayer sensor data with the local neural network")
+    mode.add_argument("--no-ai-denoise", action="store_true", help="Disable AI and use saved regular settings")
+    parser.add_argument("--no-sharpen", action="store_true", help="Skip automatic sharpening")
+    args = parser.parse_args(argv)
+    if args.ai_denoise is not None and args.original:
+        parser.error("--original cannot be combined with --ai-denoise")
+    if args.ai_denoise not in (None, "auto"):
+        if not args.ai_denoise.isdecimal() or len(args.ai_denoise) > 3 or int(args.ai_denoise) > 100:
+            parser.error("--ai-denoise requires auto or an integer between 0 and 100")
+    paths = ([args.source] if args.source else []) + args.files
+    skip_lens = args.no_distortion or args.no_vignetting or args.no_chromatic_aberration or args.no_axial_aberration
+    if not args.export and (args.original or args.profile or args.reference or skip_lens
+                            or args.no_denoise or args.no_sharpen or args.ai_denoise is not None or args.no_ai_denoise):
+        parser.error("Rendering overrides require --export")
+    if args.export:
+        if len(paths) != 1 or not paths[0].is_file():
+            parser.error("--export requires one RAW file")
+        try:
+            recipe = recipe_path(paths[0])
+            pixels, equipment = engine.decode_photo(paths[0])
+            if recipe_path(paths[0]) != recipe:
+                raise OSError("The RAW changed while decoding. Please reopen it.")
+            if args.original:
+                edit = engine.Edit(distortion=False, vignetting=False, chromatic_aberration=False,
+                                   axial_aberration=False, denoise=False, sharpen=False)
+            else:
+                edit = initial_edit(recipe, equipment)[0]
+            if skip_lens or args.no_denoise or args.no_sharpen:
+                edit = replace(edit, distortion=edit.distortion and not args.no_distortion,
+                               vignetting=edit.vignetting and not args.no_vignetting,
+                               chromatic_aberration=edit.chromatic_aberration and not args.no_chromatic_aberration,
+                               axial_aberration=edit.axial_aberration and not args.no_axial_aberration,
+                               denoise=edit.denoise and not args.no_denoise,
+                               sharpen=edit.sharpen and not args.no_sharpen)
+            if args.ai_denoise is not None:
+                amount = None if args.ai_denoise == "auto" else int(args.ai_denoise)
+                edit = replace(edit, ai_denoise=True, ai_amount=amount)
+            elif args.no_ai_denoise or args.no_denoise:
+                edit = replace(edit, ai_denoise=False)
+            neural = None
+            if edit.ai_denoise:
+                neural = engine.decode_ai(paths[0], equipment.iso)
+                if recipe_path(paths[0]) != recipe:
+                    raise OSError("The RAW changed during AI denoising.")
+            if args.profile:
+                edit = replace(edit, profile=args.profile, calibration=None)
+            if args.reference:
+                preview = engine.preview_source(pixels)
+                scale = max(preview.shape[:2]) / max(pixels.shape[:2])
+                noise = detail.measure(pixels, equipment.iso).at_scale(scale)
+                small = replace(neural, pixels=engine.preview_source(neural.pixels)) if neural else None
+                calibration, _, _ = engine.match_reference(preview, args.reference, equipment.optics, edit, noise, small)
+                edit = replace(edit, profile="reference", calibration=calibration)
+            engine.export(pixels, edit, args.export, equipment, neural)
+        except Exception as exc:
+            if sys.stderr:
+                print(exc, file=sys.stderr)
+            return 1
+        return 0
+
+    install_crash_logging("NDEX RAW")
+    i18n.init("raw")
+    app = QApplication.instance() or QApplication(sys.argv[:1])
+    app.setStyle("Fusion")
+    window = Window()
+    window.show()
+    if paths:
+        window.open_paths(paths)
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

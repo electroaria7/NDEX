@@ -1,16 +1,19 @@
-# NDEX release builder - builds all five apps and assembles a structured package.
+# NDEX release builder - builds the suite and assembles a structured package.
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File .\build_all.ps1
 #   powershell -ExecutionPolicy Bypass -File .\build_all.ps1 -SkipBuild   # assemble only
+#   powershell -ExecutionPolicy Bypass -File .\build_all.ps1 -Preview     # separate portable preview
 #   powershell -ExecutionPolicy Bypass -File .\build_all.ps1 -Installer   # also compile NDEX_Setup_*.exe
 
 param(
     [switch]$SkipBuild,
+    [switch]$Preview,
     [switch]$Installer
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = $PSScriptRoot
+if ($Preview -and $Installer) { throw "Preview builds are portable only." }
 
 # Read version from ndex_common/version.py
 $versionLine = Get-Content (Join-Path $repoRoot "ndex_common\version.py") | Where-Object { $_ -match '^\s*NDEX_VERSION\s*=' }
@@ -39,29 +42,34 @@ if ($releaseTag) {
 Write-Host "== NDEX release build v$version =="
 
 if (-not $SkipBuild) {
-    Write-Host "[1/5] NDEX One"
+    Write-Host "[1/6] NDEX One"
     powershell -ExecutionPolicy Bypass -File (Join-Path $repoRoot "build\build.ps1") -OneFile
     if ($LASTEXITCODE -ne 0) { throw "App build failed with exit code $LASTEXITCODE" }
 
-    Write-Host "[2/5] NDEX Image Manager"
+    Write-Host "[2/6] NDEX Image Manager"
     powershell -ExecutionPolicy Bypass -File (Join-Path $repoRoot "dsb_image_manager\build_package.ps1")
     if ($LASTEXITCODE -ne 0) { throw "App build failed with exit code $LASTEXITCODE" }
 
-    Write-Host "[3/5] NDEX Auto Selector"
+    Write-Host "[3/6] NDEX Auto Selector"
     powershell -ExecutionPolicy Bypass -File (Join-Path $repoRoot "ndex_auto_selector\build_package.ps1")
     if ($LASTEXITCODE -ne 0) { throw "App build failed with exit code $LASTEXITCODE" }
 
-    Write-Host "[4/5] NDEX Frame"
+    Write-Host "[4/6] NDEX RAW"
+    powershell -ExecutionPolicy Bypass -File (Join-Path $repoRoot "ndex_raw\build_package.ps1")
+    if ($LASTEXITCODE -ne 0) { throw "App build failed with exit code $LASTEXITCODE" }
+
+    Write-Host "[5/6] NDEX Frame"
     powershell -ExecutionPolicy Bypass -File (Join-Path $repoRoot "ndex_frame\build_package.ps1")
     if ($LASTEXITCODE -ne 0) { throw "App build failed with exit code $LASTEXITCODE" }
 
-    Write-Host "[5/5] NDEX Launcher"
+    Write-Host "[6/6] NDEX Launcher"
     powershell -ExecutionPolicy Bypass -File (Join-Path $repoRoot "ndex_launcher\build_package.ps1")
     if ($LASTEXITCODE -ne 0) { throw "App build failed with exit code $LASTEXITCODE" }
 }
 
 # Structured package: Launcher at root, workflow apps in Apps\, docs in Docs\
 $releaseDir = Join-Path $repoRoot "release\NDEX_v$version"
+if ($Preview) { $releaseDir = Join-Path $repoRoot "release\NDEX_preview" }
 $appsDir = Join-Path $releaseDir "Apps"
 $docsDir = Join-Path $releaseDir "Docs"
 New-Item -ItemType Directory -Force -Path $appsDir | Out-Null
@@ -71,6 +79,7 @@ $artifacts = @(
     @{ Source = "dist\NDEX_One_OneFile.exe"; Target = "Apps\NDEX_One.exe" },
     @{ Source = "dsb_image_manager\dist\NDEX_Image_Manager.exe"; Target = "Apps\NDEX_Image_Manager.exe" },
     @{ Source = "ndex_auto_selector\dist\NDEX_Auto_Selector.exe"; Target = "Apps\NDEX_Auto_Selector.exe" },
+    @{ Source = "ndex_raw\dist\NDEX_RAW.exe"; Target = "Apps\NDEX_RAW.exe" },
     @{ Source = "ndex_frame\dist\NDEX_Frame.exe"; Target = "Apps\NDEX_Frame.exe" },
     @{ Source = "ndex_launcher\dist\NDEX_Launcher.exe"; Target = "NDEX_Launcher.exe" }
 )
@@ -92,6 +101,13 @@ foreach ($artifact in $artifacts) {
 }
 
 Copy-Item (Join-Path $repoRoot "README.md") (Join-Path $docsDir "README.md") -Force
+Copy-Item (Join-Path $repoRoot "ndex_raw\README.md") (Join-Path $docsDir "NDEX_RAW.md") -Force
+$rawLicenses = Join-Path $repoRoot "ndex_raw\dist\Licenses"
+if (Test-Path $rawLicenses) {
+    $licenseTarget = Join-Path $docsDir "Licenses"
+    New-Item -ItemType Directory -Force -Path $licenseTarget | Out-Null
+    Copy-Item (Join-Path $rawLicenses "*") -Destination $licenseTarget -Recurse -Force
+}
 $koreanReadme = Join-Path $repoRoot "README.ko.md"
 if (Test-Path $koreanReadme) {
     Copy-Item $koreanReadme (Join-Path $docsDir "README.ko.md") -Force

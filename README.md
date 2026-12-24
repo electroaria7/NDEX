@@ -4,7 +4,10 @@
 
 **Public beta · 0.9.6**
 
-Windows desktop tools for a photo workflow: backup → select → extract masters → frame & export.
+Windows desktop tools for backup → select → extract masters → develop RAW → frame & export.
+
+**Source and preview builds** include NDEX RAW as step 4. The published 0.9.6 download retains the previous four steps. Open `Apps\NDEX_RAW.exe` in a preview build or run `python -m ndex_raw` from source.
+
 Each app can run alone. Together they share XMP sidecars and one settings file. RAW-sidecar ratings and explicit re-reading were verified in Evoto 7.3.5; NDEX's custom labels/Pick do not become Evoto colors/flags. Lightroom interoperability remains unverified.
 
 This is a **public beta**, not a 1.0 product. EXEs are unsigned, so Windows SmartScreen may warn. Expect more changes before a stable release.
@@ -64,10 +67,11 @@ First launch of a one-file EXE can take a few seconds while it unpacks.
 
 | App | Role |
 | --- | --- |
-| **NDEX Launcher** | Workflow hub — four-step dashboard, Continue last session, launch each app |
+| **NDEX Launcher** | Five-step dashboard, Continue last session, launch each app |
 | **NDEX One** | Camera/SD → date-folder library. Atomic copy, size/SHA-256 verify, hash duplicate skip |
 | **NDEX Image Manager** | JPG/RAW pair browse, Pick/stars, select backup, XMP export |
 | **NDEX Auto Selector** | Match select JPGs to RAW masters + XMP (can carry JPG star ratings) |
+| **NDEX RAW** | Decode sensor data, adjust light and color, straighten, crop, and export 16-bit PNG or 8-bit JPEG |
 | **NDEX Frame** | Place finished Masters on a crop-free canvas and export color-managed Instagram JPEG/PNG/WebP |
 
 Supported RAW: CR3 · CR2 · CRW · ARW · SRF · SR2 · NEF · NRW · DNG (Auto Selector)  
@@ -86,10 +90,14 @@ Camera/SD ─▶ NDEX One ─▶ date library
                               ▼
                      NDEX Auto Selector ─▶ work folder (RAW + XMP)
                               ▼
-                       Lightroom / Evoto
+                          NDEX RAW ─▶ PNG / JPEG
                               ▼
                           NDEX Frame ─▶ Instagram deliverables
 ```
+
+## NDEX RAW
+
+Use **Open in NDEX RAW** after extraction to open the work folder. Previews and full-resolution exports share one linear RGB development pipeline. Edits are saved locally and leave RAW files and XMP sidecars intact. **Save PNG and open in Frame** sends the current master to Frame. The Korean guide is in `ndex_raw/README.md` in the source tree and `Docs/NDEX_RAW.md` in the preview.
 
 ## NDEX Frame
 
@@ -109,7 +117,7 @@ Set **Output Folder**, then **Export Selected** or **Export All**. A progress ba
 Frame data: `%LOCALAPPDATA%\NDEX\Frame\`  
 Shared settings `frame` section: `%LOCALAPPDATA%\NDEX\config\settings.json`
 
-## Packaged layout (installer and portable)
+## Published 0.9.6 layout (installer and portable)
 
 ```
 NDEX_v0.9.6\                  also installed as C:\Program Files\NDEX\
@@ -136,7 +144,7 @@ Start Menu **NDEX** has numbered shortcuts 1–4 plus Launcher. Changelog: [PATC
 
 ## Build
 
-Windows, Python 3.10+, `pip install -r requirements.txt` (Pillow, PySide6), PyInstaller 6.11.1. Installer also needs Inno Setup (`ISCC`).
+Windows, Python 3.10+, `pip install -r requirements.lock` (Pillow, PySide6, NumPy, rawpy, lensfunpy), PyInstaller 6.11.1. Installer also needs Inno Setup (`ISCC`). Use `-Preview` for a separate portable build under `release\NDEX_preview\`.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build_all.ps1
@@ -150,6 +158,7 @@ python -m ndex_launcher.main
 python main.py
 python -m dsb_image_manager.main
 python -m ndex_auto_selector.main
+python -m ndex_raw
 python -m ndex_frame
 ```
 
@@ -160,6 +169,7 @@ python -m unittest discover -s tests
 python -m unittest discover -s dsb_image_manager\tests
 python -m unittest discover -s ndex_auto_selector\tests
 python -m unittest discover -s ndex_launcher\tests
+python -m unittest discover -s ndex_raw\tests
 python -m unittest discover -s ndex_frame\tests
 powershell -ExecutionPolicy Bypass -File .\ndex_frame\tests\smoke_packaged.ps1
 ```
@@ -171,6 +181,7 @@ ndex_common/          shared xmp · rating · launch · settings · branding · 
 src/ + main.py        NDEX One
 dsb_image_manager/    NDEX Image Manager
 ndex_auto_selector/   NDEX Auto Selector
+ndex_raw/             NDEX RAW
 ndex_frame/           NDEX Frame
 ndex_launcher/        NDEX Launcher
 build/, *_package.ps1 PyInstaller / Inno Setup

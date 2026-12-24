@@ -30,7 +30,7 @@ REPO = Path(__file__).resolve().parent.parent
 DEFAULT_LOCALES = REPO / "ndex_common" / "locales"
 DEFAULT_SOURCES = [
     "main.py", "src", "dsb_image_manager", "ndex_auto_selector",
-    "ndex_frame", "ndex_launcher", "ndex_common",
+    "ndex_frame", "ndex_raw", "ndex_launcher", "ndex_common",
 ]
 SKIP_DIRS = {".venv", "venv", "build", "dist", "__pycache__", ".git", "tests", "node_modules"}
 META_KEY = "__meta__"
