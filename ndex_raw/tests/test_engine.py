@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,7 +15,7 @@ import rawpy
 from ndex_raw import engine
 from ndex_raw.engine import Edit
 from ndex_raw.main import main
-from ndex_raw.recipes import read_recipe, recipe_path, save_recipe
+from ndex_raw.recipes import legacy_path, read_recipe, recipe_path, save_recipe
 from ndex_raw.tests.sensor import write_dng
 
 
@@ -127,6 +128,30 @@ class DevelopmentTests(unittest.TestCase):
                 engine.export(data, Edit(), self.root / "other.png")
         self.assertFalse(list(self.root.glob("*.ndex_tmp")))
         self.assertFalse((self.root / "other.png").exists())
+
+    def test_legacy_migration_and_shared_content_across_moves_and_copies(self):
+        old = legacy_path(self.source)
+        save_recipe(old, Edit(exposure=1))
+        original = old.read_bytes()
+        current = recipe_path(self.source)
+        self.assertEqual(read_recipe(current), Edit(exposure=1))
+        save_recipe(current, Edit(exposure=2))
+        self.assertEqual(read_recipe(recipe_path(self.source)), Edit(exposure=2))
+        self.assertEqual(old.read_bytes(), original)
+        moved = self.source.rename(self.root / "renamed.dng")
+        other = self.root / "folder" / "copy.dng"
+        other.parent.mkdir()
+        shutil.copyfile(moved, other)
+        self.assertEqual(recipe_path(moved), current)
+        self.assertEqual(recipe_path(other), current)
+        stamp = other.stat()
+        with other.open("r+b") as handle:
+            handle.seek(stamp.st_size // 2)
+            changed = handle.read(1)[0] ^ 255
+            handle.seek(-1, 1)
+            handle.write(bytes([changed]))
+        os.utime(other, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        self.assertNotEqual(recipe_path(other), current)
 
     def test_recipe_is_invalidated_when_file_is_replaced(self):
         first = recipe_path(self.source)

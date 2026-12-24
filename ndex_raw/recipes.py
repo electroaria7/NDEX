@@ -5,9 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
+from ndex_common.i18n import _
+from ndex_common.locking import file_lock
 from ndex_common.jsonio import write_json_atomic
 from ndex_common.settings import data_dir
 from ndex_raw.engine import Edit
@@ -15,11 +18,41 @@ from ndex_raw.equipment import Equipment
 from ndex_raw.profiles import Calibration
 
 
-def recipe_path(source: Path) -> Path:
-    info = source.stat()
+def legacy_path(source: Path, info=None) -> Path:
+    info = info or source.stat()
     key = f"{os.path.normcase(str(source.resolve()))}\0{info.st_size}\0{info.st_mtime_ns}"
     name = hashlib.sha256(key.encode("utf-8")).hexdigest()
     return data_dir() / "RAW" / "edits" / f"{name}.json"
+
+
+def recipe_path(source: Path) -> Path:
+    """Hash the entire stream, including metadata. Identical copies share one edit."""
+    with source.open("rb") as stream:
+        before = os.fstat(stream.fileno())
+        hasher = hashlib.sha256()
+        while chunk := stream.read(1024 * 1024):
+            hasher.update(chunk)
+        digest = hasher.hexdigest()
+    after = source.stat()
+    if (not os.path.samestat(before, after) or before.st_size != after.st_size
+            or before.st_mtime_ns != after.st_mtime_ns):
+        raise OSError(_("The RAW changed while decoding. Please reopen it."))
+    path = data_dir() / "RAW" / "edits" / f"sha256-{digest}.json"
+    if not path.exists():
+        old = legacy_path(source, before)
+        if old.is_file():
+            with file_lock(path.parent / "edits.lock"):
+                if not path.exists():
+                    # Copy the document unchanged. Invalid edits retain the usual
+                    # read error and autosave protection, even after a rename.
+                    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+                        tmp = Path(temp.name)
+                    try:
+                        tmp.write_bytes(old.read_bytes())
+                        tmp.replace(path)
+                    finally:
+                        tmp.unlink(missing_ok=True)
+    return path
 
 
 def read_recipe(path: Path) -> Edit:
@@ -43,7 +76,8 @@ def _read_optional(path: Path) -> Edit | None:
 
 
 def save_recipe(path: Path, edit: Edit) -> None:
-    write_json_atomic(path, {"version": 2, "edit": asdict(edit)})
+    with file_lock(path.parent / "edits.lock"):
+        write_json_atomic(path, {"version": 2, "edit": asdict(edit)})
 
 
 def camera_profile_path(key: str) -> Path:
