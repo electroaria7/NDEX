@@ -146,6 +146,7 @@ class ScrollableFrame(ttk.Frame):
         self.canvas.configure(yscrollcommand=self.scrollbar.set)
         self.content = ttk.Frame(self.canvas, style=content_style)
         self._window = self.canvas.create_window(0, 0, anchor="nw", window=self.content)
+        self._scrollbar_update: str | None = None
         self.canvas.bind("<Configure>", self._fit_content)
         self.content.bind("<Configure>", self._fit_content)
         # If a scrolled form shrinks above the viewport, Tk unmaps the canvas
@@ -165,7 +166,14 @@ class ScrollableFrame(ttk.Frame):
         needed = self.content.winfo_reqheight()
         self.canvas.itemconfigure(self._window, width=width)
         self.canvas.configure(scrollregion=(0, 0, width, max(needed, height)))
-        if needed > height > 1:
+        # Changing the grid while Tk is still placing the canvas in it can abort
+        # that pass and leave the canvas unmapped (a blank form on X11).
+        if self._scrollbar_update is None:
+            self._scrollbar_update = self.after_idle(self._toggle_scrollbar)
+
+    def _toggle_scrollbar(self) -> None:
+        self._scrollbar_update = None
+        if self.content.winfo_reqheight() > self.canvas.winfo_height() > 1:
             self.scrollbar.grid()
         else:
             self.scrollbar.grid_remove()
@@ -204,6 +212,9 @@ class ScrollableFrame(ttk.Frame):
 
     def _cleanup_bindings(self, event: tk.Event) -> None:
         if event.widget is self:
+            if self._scrollbar_update is not None:
+                self.after_cancel(self._scrollbar_update)
+                self._scrollbar_update = None
             for sequence, binding in self._bindings.items():
                 if binding:
                     self._toplevel.unbind(sequence, binding)

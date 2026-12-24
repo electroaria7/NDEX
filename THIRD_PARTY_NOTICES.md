@@ -15,8 +15,8 @@ notices for the libraries shipped in those wheels. NDEX RAW also uses the
 Qt, PySide6, shiboken6 and Pillow components described below.
 
 Local Bayer noise reduction uses the [OpenVINO runtime](https://github.com/openvinotoolkit/openvino)
-2026.5.1 (2026.4.1 for Python 3.10) under Apache 2.0. The portable build
-includes the CPU and Intel GPU plugins. The license and runtime notices,
+2026.5.1 (2026.4.1 for Python 3.10) under Apache 2.0. The packages
+include the CPU and Intel GPU plugins. The license and runtime notices,
 including oneDNN and oneTBB, are in `Docs/Licenses/openvino`. The network
 weights are trained by the NDEX project on procedurally generated data.
 
@@ -36,6 +36,17 @@ The Windows wheel also includes [GLib](https://gitlab.gnome.org/GNOME/glib/-/tre
 License texts are included in `Docs/Licenses/lensfunpy`.
 The Sony ARW metadata interpretation follows the fixed-point conventions
 described in [RawTherapee's lens metadata implementation](https://github.com/RawTherapee/RawTherapee/blob/dev/rtengine/lensmetadata.cc).
+
+## Linux package
+
+`NDEX_v*-linux-x86_64.tar.gz` is built with Python 3.10 on Ubuntu 22.04 and
+uses the Python 3.10 versions listed above. It bundles the
+[Python](https://www.python.org/) runtime (PSF license),
+[Tcl/Tk](https://www.tcl.tk/) and shared libraries from Ubuntu 22.04. Their
+copyright notices are in `Docs/Licenses/system`; the corresponding source is
+available from the [Ubuntu archive](https://packages.ubuntu.com/jammy/).
+ExifTool's Perl library runs with the Perl installed on the system, which is
+not bundled.
 
 ## PySide6 6.11.2
 

@@ -2,11 +2,9 @@
 
 [English](README.md)
 
-**공개 베타 · 0.9.6**
+**공개 베타 · 0.9.7**
 
-사진 작업 흐름(백업 → 선별 → 원본 추출 → RAW 편집 → 프레임·내보내기)을 위한 Windows 데스크톱 유틸리티입니다.
-
-**소스 및 미리보기 빌드**에는 NDEX RAW가 4단계로 추가됐습니다. 기존 공개 베타 0.9.6 다운로드는 종전 4단계 구성입니다. 미리보기에서는 `Apps\NDEX_RAW.exe`를 열거나 소스에서 `python -m ndex_raw`를 실행하세요.
+사진 작업 흐름(백업 → 선별 → 원본 추출 → RAW 편집 → 프레임·내보내기)을 위한 Windows·Linux 데스크톱 유틸리티입니다.
 
 각 앱은 혼자 실행할 수 있고, XMP 사이드카와 공용 설정으로 연동됩니다. Evoto 7.3.5에서 RAW XMP 별점과 명시적 다시 읽기를 확인했습니다. NDEX의 사용자 정의 라벨·Pick은 Evoto 색상·선택 플래그로 변환되지 않으며, Lightroom 연동은 아직 검증하지 않았습니다.
 
@@ -14,43 +12,51 @@
 
 ## 공개 베타
 
-- 현재 버전: **0.9.6 Beta**. 패키지: `NDEX_v0.9.6.zip` (포터블), `NDEX_Setup_0.9.6.exe` (설치본). [0.9.6 Beta 릴리스](https://github.com/electroaria7/NDEX/releases/tag/v0.9.6)에서 확인하세요.
-- GitHub 태그 `v1.0.0` / `v1.0.1`은 같은 베타 줄에 안정 버전 번호를 붙인 기록입니다. `v0.9.5`를 포함한 과거 다운로드는 0.9.6 릴리스와 별도로 유지합니다.
-- 이미 `NDEX_Setup_1.0.1.exe`를 설치했다면 `0.9.6`를 설치하기 전에 제거하세요. Windows는 `0.9.6`를 `1.0.1`보다 낮은 버전으로 봅니다.
-- 변경점: [한국어 패치노트](docs/obsidian/NDEX/16_0.9.6_패치노트_2026-10-11.md) · [전체 버전 기록](PATCH_NOTES.md).
+- 현재 버전: **0.9.7 Beta**. Windows: `NDEX_v0.9.7.zip` (포터블), `NDEX_Setup_0.9.7.exe` (설치본). Linux(실험적, 64비트): `NDEX_v0.9.7-linux-x86_64.tar.gz`. [0.9.7 Beta 릴리스](https://github.com/electroaria7/NDEX/releases/tag/v0.9.7)에서 받을 수 있습니다.
+- GitHub 태그 `v1.0.0` / `v1.0.1`은 같은 베타 줄에 안정 버전 번호를 붙인 기록입니다. `v0.9.6`을 포함한 과거 다운로드는 별도로 유지합니다.
+- 이미 `NDEX_Setup_1.0.1.exe`를 설치했다면 `0.9.7`을 설치하기 전에 제거하세요. Windows는 `0.9.7`을 `1.0.1`보다 낮은 버전으로 봅니다.
+- 변경점: [한국어 패치노트](docs/obsidian/NDEX/17_0.9.7_패치노트_2026-12-24.md) · [전체 버전 기록](PATCH_NOTES.md).
 
 ## 빠른 시작
 
-**0.9.6 주요 변경**
+**0.9.7 주요 변경**
 
-- Launcher에서 언어를 고를 수 있습니다: 시스템 기본값, English, 한국어. 선택은 다음 앱 시작부터 적용됩니다. 한국어 번역은 추후 추가되며, 그 전까지 UI는 영어로 표시됩니다.
-- RAW 형식 목록을 공용으로 통합했습니다. Canon CR3·CR2·CRW(신규), Sony ARW·SRF·SR2, Nikon NEF·NRW를 지원하고 Auto Selector는 DNG도 매칭합니다. 실제 샘플 19개로 촬영일, 메타데이터, XMP, 매칭, 백업 검증을 확인했습니다.
-- Image Manager는 RAW+JPG를 한 장면(한 행)으로 묶어 보여 주고, 실행 취소·다시 실행(Ctrl+Z, Ctrl+Y)을 지원합니다. 스캔은 진행 중에도 결과를 보여 주며 Esc로 취소할 수 있고, 재스캔 때는 바뀌지 않은 파일을 재사용합니다.
-- Image Manager에 썸네일 격자 보기(G, Small/Medium/Large)를 추가했고 툴바를 한 줄로 정리했습니다.
-- Frame은 목록에 썸네일을 표시하고, 프레임·출력 프리셋을 한 곳에서 관리합니다(새로 만들기, 복제, 편집, 이름 바꾸기, 삭제, 기본값, 현재 설정으로 사용). 작업 결과는 표로 보여 줍니다.
-- 통합 검수에서 발견한 문제를 고쳤습니다. Image Manager 재스캔 후 실행 취소, Frame 프리셋 생성, 창을 닫기 전 백그라운드 작업 종료를 수정했으며, One의 미리보기 표를 스크롤바 옆에 다시 배치했습니다.
+- **NDEX RAW**가 4단계로 추가되었습니다. 밝기·색상·곡선·HSL·마스크로 RAW를 보정하고 렌즈 자동 교정과 AI 노이즈 제거를 사용할 수 있습니다. 여러 장에 보정을 동기화하고 16비트 PNG나 JPEG로 일괄 출력합니다.
+- 작업 흐름이 5단계가 되었고, RAW 결과물을 Frame으로 바로 보낼 수 있습니다.
+- **Linux(실험적):** 앱 6개를 한 폴더에서 실행할 수 있습니다.
+
+NDEX RAW 화면은 한국어로 표시됩니다. 다른 앱은 일부 문구만 한국어이고 나머지는 영어로 표시됩니다. Lightroom 연동, 배율이 다른 다중 모니터, 대량 RAW·SD카드 작업은 아직 검증하지 않았습니다. [배포 검증 기록](docs/Release_Validation_0.9.7.md)과 [통합 로드맵](https://github.com/electroaria7/NDEX/blob/main/docs/obsidian/NDEX/Roadmap.md)을 참고하세요.
 
 취소는 현재 파일의 복사·검증·렌더링 또는 현재 메타데이터 묶음 처리가 끝난 뒤 적용합니다. One 분석 중 닫기를 요청하면 분석 완료를 기다립니다.
-0.9.3의 검증 후 원자적 복사와 Auto Selector 중복 `skip`의 기존 RAW·XMP 보존 동작은 유지합니다.
-
-[후속 검증](docs/Release_Validation_0.9.6_Followup.md)에서 단일 화면 200% 배율로 배포본 앱 5개를 마우스로 조작하고, 실제 세로 RAW 2개(Canon CR2·Nikon NEF)의 방향, Evoto 7.3.5의 RAW XMP 별점·다시 읽기, 기존 설정을 유지한 0.9.3 → 0.9.6 업그레이드를 확인했습니다. Lightroom 연동, Evoto 키워드·JPEG/DNG 처리, 다른 버전에서의 업그레이드, 다른 세로 RAW 형식, 배율이 다른 다중 모니터, 대량 RAW·SD카드 성능은 아직 검증하지 않았습니다.
-검토 기록: [10월 9일 코드 감사](https://github.com/electroaria7/NDEX/blob/v0.9.6/docs/Improvement_Review_2026-10-09.md), [10월 10일 UI·작업 안정성](https://github.com/electroaria7/NDEX/blob/v0.9.6/docs/Improvement_Review_2026-10-10.md), [0.9.6 배포 검증](docs/Release_Validation_0.9.6.md).
-
-다른 앱의 실행 전 용량 점검·CSV/HTML 리포트·한국어 번역·배포 자동화는 후속 과제입니다.
-상세 계획은 [통합 로드맵](https://github.com/electroaria7/NDEX/blob/main/docs/obsidian/NDEX/Roadmap.md)을 참고하세요.
 
 **Windows 패키지 (권장)**
 
-1. [0.9.6 Beta 릴리스](https://github.com/electroaria7/NDEX/releases/tag/v0.9.6)에서 `NDEX_v0.9.6.zip`을 받습니다.
+1. [0.9.7 Beta 릴리스](https://github.com/electroaria7/NDEX/releases/tag/v0.9.7)에서 `NDEX_v0.9.7.zip`을 받습니다.
 2. 압축을 풉니다. `Apps\` 폴더는 그대로 둡니다.
 3. `NDEX_Launcher.exe`를 더블클릭합니다.
-4. 카드 순서대로 진행합니다: **1. Backup** → **2. Select & Rate** → **3. Extract** → **4. Frame & Export**.
+4. 카드 순서대로 진행합니다: **1. Backup** → **2. Select & Rate** → **3. Extract** → **4. Develop RAW** → **5. Frame & Export**.
 
-**설치본 (`NDEX_Setup_0.9.6.exe`)**
+**설치본 (`NDEX_Setup_0.9.7.exe`)**
 
 1. 설치 프로그램을 실행합니다. 확인한 64비트 Windows의 기본 경로는 `C:\Program Files (x86)\NDEX`이며, 설치 중 다른 폴더를 선택할 수 있습니다.
 2. 시작 메뉴 또는 바탕화면의 **NDEX Launcher**를 엽니다.
-3. 같은 네 장의 카드로 작업합니다.
+3. 같은 다섯 장의 카드로 작업합니다.
+
+**Linux 패키지 (실험적)**
+
+glibc 2.35 이상인 64비트 x86 배포판용입니다(Ubuntu 22.04 이후 등).
+
+1. 압축을 풀고 Launcher를 실행합니다.
+
+   ```bash
+   tar xzf NDEX_v0.9.7-linux-x86_64.tar.gz
+   ./NDEX_v0.9.7-linux-x86_64/NDEX_Launcher
+   ```
+
+2. 앱들이 `_internal`을 함께 사용하므로 폴더를 나누지 마세요.
+3. RAW 메타데이터를 읽으려면 Perl이 필요합니다. 데스크톱 배포판에는 보통 Perl과 그래픽 라이브러리가 들어 있습니다. 최소 설치한 Ubuntu·Debian에서는 `sudo apt install perl libgl1 libegl1 fonts-noto-cjk`를 실행하세요. 마지막 패키지는 한글 글꼴입니다.
+
+설정·보정값·로그는 `~/.local/share/NDEX`(또는 `$XDG_DATA_HOME/NDEX`)에 저장됩니다. Ubuntu 22.04와 24.04의 X11 시험용 화면에서 실행을 확인했습니다. 실제 데스크톱, Wayland, Intel GPU 가속, SD카드 사용은 Linux에서 확인하지 않았습니다. 문제가 있으면 GitHub에 알려 주세요.
 
 이 GitHub `main` 브랜치는 **소스 코드**이며 설치 패키지가 아닙니다.
 
@@ -99,7 +105,7 @@ Camera/SD ─▶ NDEX One ─▶ 날짜 백업 라이브러리
 
 Auto Selector에서 **NDEX RAW에서 열기**를 누르면 추출 폴더를 엽니다. RAW에서 만든 선형 RGB를 미리보기와 원본 해상도 출력에 함께 사용합니다. 보정값은 PC에 따로 저장되고 원본과 XMP는 유지됩니다. 보정은 파일 내용으로 식별하므로 같은 파일을 복제하면 보정도 공유합니다. 기존 사진은 이동 전 원래 위치에서 한 번 열어 주세요.
 
-필름스트립에서 XMP 별점을 필터링하고 Ctrl·Shift로 여러 장을 선택해 보정을 동기화하세요. 100% 보기와 히스토그램으로 결과를 확인하고 색상 탭과 마스크 탭에서 조절할 수 있습니다. **일괄 내보내기**에서 선택한 사진 또는 전체를 16비트 PNG나 JPEG로 저장하고 완성된 PNG들을 Frame에 전달할 수 있습니다. 명령줄 예시는 `python -m ndex_raw --source INPUT --batch OUTPUT --frame`입니다. 자세한 사용법은 소스의 `ndex_raw/README.md` 또는 미리보기의 `Docs/NDEX_RAW.md`에 있습니다.
+필름스트립에서 XMP 별점을 필터링하고 Ctrl·Shift로 여러 장을 선택해 보정을 동기화하세요. 100% 보기와 히스토그램으로 결과를 확인하고 색상 탭과 마스크 탭에서 조절할 수 있습니다. **일괄 내보내기**에서 선택한 사진 또는 전체를 16비트 PNG나 JPEG로 저장하고 완성된 PNG들을 Frame에 전달할 수 있습니다. 명령줄 예시는 `python -m ndex_raw --source INPUT --batch OUTPUT --frame`입니다. 자세한 사용법은 소스의 `ndex_raw/README.md` 또는 패키지의 `Docs/NDEX_RAW.md`에 있습니다.
 
 ## NDEX Frame
 
@@ -119,21 +125,23 @@ Preview와 Export는 같은 자르지 않는(FIT) 배치를 사용합니다. Fra
 Frame 데이터: `%LOCALAPPDATA%\NDEX\Frame\`  
 공통 설정 `frame` 섹션: `%LOCALAPPDATA%\NDEX\config\settings.json`
 
-## 공개 베타 0.9.6 패키지 구성 (설치본·포터블)
+## 패키지 구성
 
 ```
-NDEX_v0.9.6\                  설치 위치: C:\Program Files\NDEX\
+NDEX_v0.9.7\                  설치 위치: C:\Program Files\NDEX\
   NDEX_Launcher.exe           여기서 시작
   SHA256SUMS.txt
   Apps\
     NDEX_One.exe
     NDEX_Image_Manager.exe
     NDEX_Auto_Selector.exe
+    NDEX_RAW.exe
     NDEX_Frame.exe
   Docs\
     README.md                 영어
     README.ko.md              이 파일 (한국어, 같은 내용)
     PATCH_NOTES.md
+    NDEX_RAW.md               NDEX RAW 사용 안내
     FRAME_PATCH_NOTES.md
     LICENSE
     TERMS.md
@@ -142,7 +150,7 @@ NDEX_v0.9.6\                  설치 위치: C:\Program Files\NDEX\
     Licenses\
 ```
 
-시작 메뉴 **NDEX**에 1–4단계 바로가기와 Launcher가 있습니다. 변경점: [PATCH_NOTES.md](PATCH_NOTES.md).
+시작 메뉴 **NDEX**에 1–5단계 바로가기와 Launcher가 있습니다. Linux 압축 파일은 최상위 폴더에 프로그램 6개와 `_internal/`, `Docs/`가 함께 있습니다. 변경점: [PATCH_NOTES.md](PATCH_NOTES.md).
 
 ## 빌드
 
@@ -153,7 +161,14 @@ powershell -ExecutionPolicy Bypass -File .\build_all.ps1
 powershell -ExecutionPolicy Bypass -File .\build_all.ps1 -Installer
 ```
 
-결과: `release\NDEX_v0.9.6\` (포터블)과 `release\NDEX_Setup_0.9.6.exe`.
+결과: `release\NDEX_v0.9.7\` (포터블)과 `release\NDEX_Setup_0.9.7.exe`.
+
+Linux 패키지는 `build/linux/Dockerfile` 컨테이너에서 만듭니다. CI도 PR마다 같은 방식으로 빌드합니다.
+
+```bash
+cp requirements.lock build/linux/ && docker build -t ndex-linux build/linux
+docker run --rm -v "$PWD:/work" ndex-linux python3 build/linux/build_linux.py release
+```
 
 ```powershell
 python -m ndex_launcher.main

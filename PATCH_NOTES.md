@@ -1,5 +1,41 @@
 # NDEX Patch Notes
 
+## 0.9.7 Beta — 2026-12-24
+
+This update adds NDEX RAW, a RAW editor that fits between extraction and framing, and the first Linux package.
+
+### NDEX RAW: develop your RAW files
+
+- Open RAW files or a whole folder and move through them in a filmstrip. Filter by XMP star rating and see which photos already have edits.
+- Adjust exposure, contrast, highlights, shadows, whites, blacks, warmth, tint and saturation. Use the tone curve, per-color hue/saturation/luminance, the white-balance eyedropper and your own presets.
+- Crop with common ratios, straighten by drawing a line, and undo or redo any step.
+- Edit part of a photo with linear gradients, radial gradients and brush masks.
+- Correct distortion, vignetting, lateral and axial color fringing automatically. NDEX RAW uses the correction data in Sony ARW files and the Lensfun database for other supported lenses.
+- Reduce noise and sharpen automatically based on each photo. For high-ISO photos, optional **AI noise reduction** runs on your computer, with no upload or internet connection.
+- Match a Lightroom export of the same photo and reuse the resulting color profile for that camera and lens.
+- Check focus at 100%, compare before and after, and use the histogram with clipping warnings.
+- Copy, paste or sync edits across photos, then batch-export 16-bit PNG or JPEG. Finished PNGs can open in Frame together.
+
+RAW files and XMP sidecars are never changed. Edits are stored separately on your computer.
+
+### Workflow
+
+- The Launcher now shows five steps: Backup, Select & Rate, Extract, Develop RAW, and Frame & Export. Auto Selector can open the extracted folder in NDEX RAW.
+- NDEX RAW is available in Korean. The other apps are translated only in part and show English for the rest.
+
+### Linux (experimental)
+
+- All six apps run from one portable folder on 64-bit distributions with glibc 2.35 or newer, such as Ubuntu 22.04. See [README](README.md) for setup.
+- Tested on an X11 test display with Ubuntu 22.04 and 24.04. Real desktops, Wayland, Intel GPU acceleration and SD cards have not been checked on Linux.
+
+### Known limits
+
+- RAW support depends on the camera and compression method. AI noise reduction needs a standard Bayer sensor and is not available for X-Trans files.
+- Windows programs are unsigned, so SmartScreen may warn. Uninstall 1.0.1 before installing this beta.
+- Lightroom interoperability, mixed-DPI monitors and large RAW/SD-card workloads remain unverified.
+
+[한국어 패치노트](docs/obsidian/NDEX/17_0.9.7_패치노트_2026-12-24.md) · [Validation](docs/Release_Validation_0.9.7.md) · [NDEX RAW guide (Korean)](ndex_raw/README.md)
+
 ## 0.9.6 Beta — 2026-10-11
 
 This update focuses on browsing and selecting photos in Image Manager, reusing export settings in Frame, and broader RAW support. It also adds the foundation for choosing the interface language; Korean translations will follow.

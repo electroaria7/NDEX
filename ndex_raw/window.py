@@ -1143,7 +1143,7 @@ class Window(QMainWindow):
 
 
 STYLE = """
-QWidget { background: #101113; color: #eeeef1; font: 13px 'Segoe UI', 'Malgun Gothic'; }
+QWidget { background: #101113; color: #eeeef1; font: 13px 'Segoe UI', 'Malgun Gothic', 'Noto Sans', 'Noto Sans CJK KR'; }
 QFrame#top, QFrame#panel, QFrame#panel QWidget { background: #1c1d21; }
 QFrame#top { border-bottom: 1px solid #303136; }
 QFrame#panel { border-left: 1px solid #303136; }
@@ -1167,12 +1167,12 @@ QPushButton:checked, QFrame#panel QPushButton:checked { background: #422e25; col
 QPushButton#primary { background: #ff783b; color: #201107; font-weight: 700; padding: 8px 16px; }
 QPushButton#primary:hover { background: #ff9865; }
 QFrame#panel QPushButton#preset { padding: 6px 3px; font-size: 12px; }
-QFrame#panel QPushButton#lensToggle { padding: 6px 1px; font-size: 12px; }
+QFrame#panel QPushButton#lensToggle { padding: 6px 1px; min-height: 16px; font-size: 12px; }
 QComboBox QAbstractItemView { background: #26272c; selection-background-color: #454650; }
 QPushButton:disabled, QPushButton#primary:disabled, QFrame#panel QPushButton:disabled,
 QFrame#panel QLabel:disabled { color: #888990; background: #1c1d21; }
 QTabWidget::pane { border: none; }
-QTabBar::tab { padding: 9px 2px; width: 60px; color: #bcbfc8; background: #131417; }
+QTabBar::tab { padding: 9px 2px; min-width: 60px; color: #bcbfc8; background: #131417; }
 QTabBar::tab:selected { background: #34353b; color: #ff9362; font-weight: 650; }
 QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: #50535c; }
 QSlider::handle:horizontal { margin: -5px 0; width: 14px; border-radius: 7px; background: #f1f1f4; }

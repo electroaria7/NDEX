@@ -199,6 +199,15 @@ class WindowTests(unittest.TestCase):
         self.assertFalse(hasattr(self.app, "preview_button"))
         self.assertIn("3. Press Analyze.", self.app.summary_var.get())
 
+    def test_options_are_visible_when_the_window_first_opens(self):
+        # Hiding the scrollbar while Tk placed the canvas left the form blank on X11.
+        self.app.deiconify()
+        self.app.after(700, self.app.quit)
+        self.app.mainloop()
+        viewport = self.app.options_viewport
+        self.assertTrue(viewport.canvas.winfo_ismapped())
+        self.assertGreater(viewport.content.winfo_width(), 300)
+
     def test_hints_follow_the_comboboxes(self):
         self.app.duplicate_var.set("Overwrite existing")
         self.app.verify_var.set("No check")
