@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import os
 import sqlite3
 import tempfile
@@ -507,6 +508,8 @@ class ShotUiTests(unittest.TestCase):
 
 class StreamingUiTests(unittest.TestCase):
     def setUp(self):
+        # Finalize Tk objects from earlier tests on the UI thread before scanning.
+        gc.collect()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
@@ -544,22 +547,27 @@ class StreamingUiTests(unittest.TestCase):
 
     def start_slow_scan(self):
         gate, calls = self.gate, []
+        second_batch = threading.Event()
 
         class Reader(FastMetadata):
             def read_batch(self, paths):
                 calls.append(len(paths))
-                if len(calls) >= 2 and not gate.wait(8):
-                    raise RuntimeError("gate not released")
+                if len(calls) >= 2:
+                    second_batch.set()
+                    if not gate.wait(8):
+                        raise RuntimeError("gate not released")
                 return {}
 
         self.app.source_dir = self.source
+        # The worker constructs ImageScanner after scan_folder starts its thread.
+        # Keep the patch active until the reader is blocked and Tk has shown the first batch.
         with patch.object(tk_app, "ImageScanner", return_value=ImageScanner(Reader())):
             self.app.scan_folder()
+            self.pump(lambda: second_batch.is_set() and len(self.app.tree.get_children()) == 20)
 
     def test_rows_stream_in_and_can_be_culled_mid_scan_then_cancel_keeps_them(self):
         app = self.app
         self.start_slow_scan()
-        self.pump(lambda: len(app.tree.get_children()) == 20)
         self.assertEqual(app._active_job, "scan")
         self.assertEqual(str(app.cancel_button.cget("state")), "normal")
         self.assertEqual(str(app.mark_buttons["Pick"].cget("state")), "normal")  # culling is open mid-scan
