@@ -52,6 +52,16 @@ class WindowTests(unittest.TestCase):
         self.assertIsNone(self.w.task)
         self.warning.assert_not_called()
 
+    def test_edit_panel_shows_every_tab_and_correction_button(self):
+        self.w.show()
+        self.app.processEvents()
+        bar = self.w.tabs.tabBar()
+        self.assertLessEqual(bar.tabRect(bar.count() - 1).right(), self.w.tabs.width())
+        first, second = (self.w.lens_buttons[key] for key in ("distortion", "chromatic_aberration"))
+        self.assertGreaterEqual(second.y(), first.y() + first.height())
+        presets = [button.text() for button in self.w.findChildren(QPushButton, "preset")]
+        self.assertFalse([text for text in presets if "&" in text.replace("&&", "")])
+
     def test_multi_sync_filter_and_recovery(self):
         w = self.w
         w.sliders["exposure"].setValue(20)

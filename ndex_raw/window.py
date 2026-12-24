@@ -10,7 +10,7 @@ from threading import Event
 from PySide6.QtCore import QPointF, Qt, QTimer, QSignalBlocker
 from PySide6.QtGui import QIcon, QImage, QShortcut
 from PySide6.QtWidgets import (
-    QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
+    QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
     QMenu, QPushButton, QScrollArea, QSizePolicy, QSlider, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -110,7 +110,7 @@ class _Preview:
 
 
 def _button(text, callback, *, toggle=False):
-    button = QPushButton(text)
+    button = QPushButton(text.replace("&", "&&"))
     button.setCheckable(toggle)
     button.clicked.connect(callback)
     button.setCursor(Qt.PointingHandCursor)
@@ -419,8 +419,8 @@ class Window(QMainWindow):
         return page
 
     def _switches(self, col, corrections):
-        options = QGridLayout()
-        options.setSpacing(4)
+        # One row layout per pair: a grid was squeezed when a taller font was used.
+        row = None
         buttons = {}
         for index, (key, name) in enumerate(corrections):
             button = _button(name, lambda checked, k=key: self.commit(replace(self.edit, **{k: checked})),
@@ -428,8 +428,11 @@ class Window(QMainWindow):
             button.setObjectName("lensToggle")
             button.setAccessibleName(name)
             buttons[key] = button
-            options.addWidget(button, index // 2, index % 2)
-        col.addLayout(options)
+            if index % 2 == 0:
+                row = QHBoxLayout()
+                row.setSpacing(4)
+                col.addLayout(row)
+            row.addWidget(button, 1)
         return buttons
 
     def _group(self, col, title, keys, labels):
@@ -1172,7 +1175,7 @@ QComboBox QAbstractItemView { background: #26272c; selection-background-color: #
 QPushButton:disabled, QPushButton#primary:disabled, QFrame#panel QPushButton:disabled,
 QFrame#panel QLabel:disabled { color: #888990; background: #1c1d21; }
 QTabWidget::pane { border: none; }
-QTabBar::tab { padding: 9px 2px; min-width: 60px; color: #bcbfc8; background: #131417; }
+QTabBar::tab { padding: 9px 2px; min-width: 54px; color: #bcbfc8; background: #131417; }
 QTabBar::tab:selected { background: #34353b; color: #ff9362; font-weight: 650; }
 QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: #50535c; }
 QSlider::handle:horizontal { margin: -5px 0; width: 14px; border-radius: 7px; background: #f1f1f4; }
