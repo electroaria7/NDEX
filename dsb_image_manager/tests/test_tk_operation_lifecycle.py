@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import json
 import os
 from pathlib import Path
@@ -23,6 +24,9 @@ class TkOperationLifecycleTests(unittest.TestCase):
     """Real Tk event-loop checks, with all images/settings in a temporary folder."""
 
     def setUp(self):
+        # Images of earlier, closed windows must not be finalized by a worker
+        # thread: that call waits for a Tk main loop which no longer exists.
+        gc.collect()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)

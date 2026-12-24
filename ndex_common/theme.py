@@ -12,6 +12,7 @@ from typing import Any, Callable
 import tkinter as tk
 from tkinter import ttk
 
+from ndex_common.osenv import WHEEL_EVENTS, wheel_delta
 from ndex_common.branding import (
     APP_ICON_16, APP_ICON_24, APP_ICON_32, APP_ICON_48, APP_ICON_64,
     APP_WORDMARK_HEADER, get_branding_asset_path,
@@ -153,7 +154,7 @@ class ScrollableFrame(ttk.Frame):
         self.content.bind("<Unmap>", self._fit_content)
         self._toplevel = self.winfo_toplevel()
         self._bindings = {
-            "<MouseWheel>": self._toplevel.bind("<MouseWheel>", self._scroll, add="+"),
+            **{sequence: self._toplevel.bind(sequence, self._scroll, add="+") for sequence in WHEEL_EVENTS},
             "<FocusIn>": self._toplevel.bind("<FocusIn>", self.reveal_focused_control, add="+"),
         }
         self.bind("<Destroy>", self._cleanup_bindings, add="+")
@@ -177,9 +178,10 @@ class ScrollableFrame(ttk.Frame):
             return None
         if event.widget.winfo_class() in {"Text", "Treeview", "TCombobox", "TSpinbox"}:
             return None
-        if event.delta:
-            direction = -1 if event.delta > 0 else 1
-            self.canvas.yview_scroll(direction * max(1, abs(int(event.delta / 120))), "units")
+        delta = wheel_delta(event)
+        if delta:
+            direction = -1 if delta > 0 else 1
+            self.canvas.yview_scroll(direction * max(1, abs(int(delta / 120))), "units")
             return "break"
         return None
 

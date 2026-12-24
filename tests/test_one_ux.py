@@ -281,7 +281,7 @@ class WindowTests(unittest.TestCase):
 
         for label in ("Open Backup Folder", "Open in Image Manager"):
             with self.subTest(action=label), \
-                    patch.object(gui.os, "startfile") as open_folder, \
+                    patch.object(gui, "open_path") as open_folder, \
                     patch.object(gui, "launch_app", return_value=True) as launch, \
                     patch.object(self.app, "wait_window", side_effect=lambda d: click_action(d, label)):
                 self.app._show_completion_dialog("Done")

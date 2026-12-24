@@ -213,7 +213,8 @@ class SelectorUxAppTests(unittest.TestCase):
         app = self.app
         app.attributes("-alpha", 0)
         app.deiconify()
-        app.geometry("940x620")
+        # Fallback fonts on Linux are wider than Segoe UI.
+        app.geometry("940x620" if os.name == "nt" else "1000x620")
         self._analyze()
         for _ in range(4):
             app.update()
@@ -243,7 +244,8 @@ class SelectorUxAppTests(unittest.TestCase):
             self.app = AutoSelectorApp(self.raw, self.jpg, self.work)
         app = self.app
         app.attributes("-alpha", 0)
-        app.geometry("940x620")
+        # Fallback fonts on Linux are wider than Segoe UI.
+        app.geometry("940x620" if os.name == "nt" else "1000x620")
         self._analyze()
         for _ in range(4):
             app.update()

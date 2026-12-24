@@ -112,7 +112,7 @@ class MainWindowTests(unittest.TestCase):
         window.sync_output_folder_label()
         self.app.processEvents()
 
-        self.assertEqual(window.width(), 960)
+        self.assertEqual(window.width(), max(960, window.minimumWidth()))
         self.assertEqual(window.minimumSizeHint().width(), original_minimum)
         self.assertEqual(window.output_folder_label.text(), f"Output folder: {path} (folder not found)")
         self.assertEqual(window.output_folder_label.toolTip(), str(path))
@@ -134,7 +134,7 @@ class MainWindowTests(unittest.TestCase):
             filename = "approved-autumn-photo-" * 12 + ".jpg"
             window._export_progress(ExportProgress(1, 3, Path(filename), "started"))
             self.app.processEvents()
-            self.assertEqual(window.size().toTuple(), (900, 600))
+            self.assertEqual(window.size().toTuple(), (max(900, window.minimumWidth()), 600))
             for widget in (window.cancel_button, window.export_progress_bar, window.export_all_button):
                 position = widget.mapTo(window, QPoint())
                 self.assertTrue(widget.isVisible())

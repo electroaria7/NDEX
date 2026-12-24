@@ -9,6 +9,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable
 
+from ndex_common.osenv import EXIFTOOL_NAME
+
 from .app_paths import find_bundled_exiftool
 
 try:
@@ -105,7 +107,7 @@ class MetadataExtractor:
         if bundled:
             return str(bundled)
 
-        for candidate in ("exiftool.exe", "exiftool"):
+        for candidate in dict.fromkeys((EXIFTOOL_NAME, "exiftool")):
             resolved = shutil.which(candidate)
             if resolved:
                 return resolved

@@ -13,6 +13,8 @@ from typing import Iterable
 
 from PIL import Image
 
+from ndex_common.osenv import EXIFTOOL_NAME
+
 from ..core.file_types import JPG_EXTENSIONS
 from ..core.models import ImageMetadata
 
@@ -156,15 +158,15 @@ class MetadataReader:
 
         bundled_root = Path(getattr(sys, "_MEIPASS", Path.cwd()))
         candidates = [
-            bundled_root / "vendor" / "exiftool" / "exiftool.exe",
-            Path.cwd() / "vendor" / "exiftool" / "exiftool.exe",
-            Path.cwd().parent / "vendor" / "exiftool" / "exiftool.exe",
+            bundled_root / "vendor" / "exiftool" / EXIFTOOL_NAME,
+            Path.cwd() / "vendor" / "exiftool" / EXIFTOOL_NAME,
+            Path.cwd().parent / "vendor" / "exiftool" / EXIFTOOL_NAME,
         ]
         for candidate in candidates:
             if candidate.exists():
                 return candidate
 
-        found = shutil.which("exiftool.exe") or shutil.which("exiftool")
+        found = shutil.which(EXIFTOOL_NAME) or shutil.which("exiftool")
         return Path(found) if found else None
 
 

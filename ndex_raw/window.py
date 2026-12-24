@@ -18,6 +18,7 @@ from ndex_common import session, workflow
 from ndex_common.branding import APP_ICON_64, get_branding_asset_path
 from ndex_common.i18n import _
 from ndex_common.launch import launch_app
+from ndex_common.osenv import any_case
 from ndex_common.raw_formats import RAW_EXTENSIONS
 from ndex_raw import batch, detail, dialogs, engine, inspection, optics, sync
 from ndex_raw.filmstrip import Filmstrip
@@ -31,7 +32,7 @@ from ndex_raw.recipes import (
     camera_profile_path, equipment_default, initial_edit, profile_only, recipe_path, save_default, save_recipe,
 )
 
-RAW_FILTER = "RAW (" + " ".join("*" + ext for ext in sorted(RAW_EXTENSIONS)) + ")"
+RAW_FILTER = any_case("RAW (" + " ".join("*" + ext for ext in sorted(RAW_EXTENSIONS)) + ")")
 COLOR_KEYS = ("warmth", "tint", "saturation")
 LIGHT_KEYS = ("exposure", "contrast", "highlights", "shadows", "whites", "blacks")
 
@@ -776,7 +777,7 @@ class Window(QMainWindow):
     def choose_reference(self):
         name, _filter = QFileDialog.getOpenFileName(
             self, _("Choose an uncropped sRGB export of this same RAW."), str(self.paths[self.index].parent),
-            "RGB (*.jpg *.jpeg *.png *.tif *.tiff)")
+            any_case("RGB (*.jpg *.jpeg *.png *.tif *.tiff)"))
         if name:
             self.status.setText(_("Matching tone and color…"))
             self._submit("match", engine.match_reference, self.small.pixels, Path(name),

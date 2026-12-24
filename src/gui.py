@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import queue
 import threading
 import time
@@ -21,6 +20,7 @@ from .scanner import analyze_source, build_scan_items, same_folder
 from ndex_common import i18n
 from ndex_common.i18n import _, ngettext
 from ndex_common.launch import launch_app
+from ndex_common.osenv import open_path
 from ndex_common.theme import CARD_BG, ScrollableFrame, apply_tk_theme, apply_window_icon, build_app_header, style_text_widget
 
 # Display text is looked up when needed, not at import, so the language chosen
@@ -897,7 +897,10 @@ class DSBApp(tk.Tk):
     def _open_backup_folder(self, destination: str | None = None) -> None:
         destination = Path(self.destination_var.get() if destination is None else destination)
         if destination.exists():
-            os.startfile(destination)  # type: ignore[attr-defined]
+            try:
+                open_path(destination)
+            except OSError as exc:
+                messagebox.showerror(_("Missing Folder"), str(exc))
         else:
             messagebox.showerror(_("Missing Folder"), _("Backup destination does not exist."))
 

@@ -9,6 +9,7 @@ from ndex_common import i18n
 from ndex_common.crashlog import install_crash_logging
 from ndex_common.i18n import _
 from ndex_common.launch import launch_app
+from ndex_common.osenv import WHEEL_EVENTS, wheel_delta
 from ndex_common.report_dialog import open_job_reports
 from ndex_common.settings import settings_path
 from ndex_common.theme import (
@@ -82,7 +83,8 @@ class LauncherApp(tk.Tk):
         # Shorter refreshed cards can move the canvas window fully above the
         # old scroll position, where Tk unmaps it instead of sending Configure.
         self._body.bind("<Unmap>", self._update_scroll_region)
-        self.bind("<MouseWheel>", self._scroll_cards, add="+")
+        for sequence in WHEEL_EVENTS:
+            self.bind(sequence, self._scroll_cards, add="+")
         self.bind("<FocusIn>", self._reveal_focused_control, add="+")
 
         self._cards = {}
@@ -157,7 +159,7 @@ class LauncherApp(tk.Tk):
 
     def _scroll_cards(self, event: tk.Event) -> None:
         if self._body.winfo_reqheight() > self._canvas.winfo_height():
-            self._canvas.yview_scroll(-int(event.delta / 120), "units")
+            self._canvas.yview_scroll(-int(wheel_delta(event) / 120), "units")
 
     def _reveal_focused_control(self, event: tk.Event) -> None:
         widget = event.widget

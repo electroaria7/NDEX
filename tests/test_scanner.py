@@ -75,7 +75,8 @@ class DestinationInsideSourceTests(unittest.TestCase):
     def test_same_folder_ignores_case_and_slashes(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            self.assertTrue(same_folder(root, str(root).upper() + os.sep))
+            same = str(root).upper() if os.name == "nt" else str(root)
+            self.assertTrue(same_folder(root, same + os.sep))
             self.assertFalse(same_folder(root, root / "backup"))
 
     def test_file_missing_from_metadata_is_skipped(self):

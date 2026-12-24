@@ -27,6 +27,7 @@ from typing import Callable, Iterator
 
 from ndex_common.jsonio import write_json_atomic
 from ndex_common.locking import file_lock
+from ndex_common.osenv import local_data_candidates
 
 APP_NAME = "NDEX"
 SCHEMA_VERSION = 1
@@ -187,11 +188,7 @@ def _write_unlocked(path: Path, data: dict) -> None:
 
 
 def _config_dir() -> Path:
-    candidates: list[Path] = []
-    local_appdata = os.environ.get("LOCALAPPDATA")
-    if local_appdata:
-        candidates.append(Path(local_appdata) / APP_NAME / "config")
-    candidates.append(Path.home() / "AppData" / "Local" / APP_NAME / "config")
+    candidates = [root / APP_NAME / "config" for root in local_data_candidates()]
     candidates.append(Path.home() / f".{APP_NAME.lower()}" / "config")
 
     for candidate in candidates:

@@ -18,7 +18,7 @@ def sources(paths, *, explicit=False):
             # A missing explicit input must appear in the failure manifest.
             found[path.resolve()] = None
             continue
-        for item in sorted(path.iterdir()) if path.is_dir() else [path]:
+        for item in sorted(path.iterdir(), key=lambda item: item.name.casefold()) if path.is_dir() else [path]:
             if is_raw_path(item) and item.is_file():
                 found[item.resolve()] = None
     return list(found)

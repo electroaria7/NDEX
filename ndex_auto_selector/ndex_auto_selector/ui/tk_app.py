@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import os
 import queue
-import subprocess
 import sys
 import threading
 import tkinter as tk
@@ -14,6 +12,7 @@ from tkinter import font as tkfont
 from src.branding import NDEX_AUTO_SELECTOR_TITLE
 
 from ndex_common.i18n import _, ngettext
+from ndex_common.osenv import open_path
 from ndex_common.settings import get_section, update_section
 from ndex_common.theme import (
     CARD_BG,
@@ -145,12 +144,7 @@ def handoff_text(count: int, folder: str) -> str:
 def open_folder(folder: str | Path) -> None:
     folder = str(folder)
     try:
-        if sys.platform == "win32":
-            os.startfile(folder)  # noqa: S606 - opens the folder in Explorer
-        elif sys.platform == "darwin":
-            subprocess.Popen(["open", folder])
-        else:
-            subprocess.Popen(["xdg-open", folder])
+        open_path(folder)
     except OSError as exc:
         messagebox.showerror(_("Error"), _("Couldn't open the folder: {error}").format(error=exc))
 

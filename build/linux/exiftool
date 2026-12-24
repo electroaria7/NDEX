@@ -1,0 +1,3 @@
+#!/bin/sh
+# ExifTool is pure Perl. Run the copy beside this file with the system Perl.
+exec perl "$(dirname "$0")/exiftool_files/exiftool.pl" "$@"
