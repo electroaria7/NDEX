@@ -18,7 +18,7 @@ from PySide6.QtCore import QFile, QIODevice
 from PySide6.QtGui import QColorSpace, QImage
 
 from ndex_common.raw_formats import is_raw_path
-from ndex_raw import ai, detail, optics, profiles
+from ndex_raw import ai, color, detail, optics, profiles
 from ndex_raw.equipment import Equipment
 
 
@@ -33,6 +33,8 @@ class Edit:
     warmth: int = 0  # Relative to camera WB, not a guessed Kelvin reading.
     tint: int = 0
     saturation: int = 0
+    curve: tuple = color.FLAT
+    hsl: tuple = color.NO_MIX
     angle: float = 0  # clockwise degrees
     crop: tuple[float, float, float, float] = (0, 0, 1, 1)  # normalized xywh
     profile: str = "neutral"
@@ -62,8 +64,9 @@ class Edit:
                 raise ValueError("Missing reference calibration")
         elif self.calibration is not None:
             raise ValueError("Unexpected reference calibration")
+        color.validate(self.curve, self.hsl)
         for name, value in vars(self).items():
-            if name in ("crop", "profile", "calibration"):
+            if name in ("crop", "profile", "calibration", "curve", "hsl"):
                 continue
             if name == "ai_amount":
                 if value is not None and (type(value) is not int or not 0 <= value <= 100):
@@ -204,7 +207,7 @@ def _develop(rgb: np.ndarray, edit: Edit) -> np.ndarray:
             grey = srgb @ np.array([.2126, .7152, .0722], np.float32)
             srgb = grey[..., None] + (srgb - grey[..., None]) * (1 + edit.saturation/100)
             np.clip(srgb, 0, 1, out=srgb)
-    return srgb
+    return color.apply(srgb, edit.curve, edit.hsl)
 
 
 def source_pixels(linear, edit, neural):
@@ -216,13 +219,22 @@ def source_pixels(linear, edit, neural):
     return ai.mix(linear, neural.pixels, amount)
 
 
+def sample_wb(linear, edit, lens, noise, neural, x, y):
+    corrected = _corrected(linear, edit, lens, 0, noise, neural)
+    return color.white_balance(_geometry(corrected, edit), x, y)
+
+
 def render(linear: np.ndarray, edit: Edit, *, bits: int = 8, lens: optics.LensProfile = optics.LensProfile(),
            iso: int = 0, noise: detail.Noise | None = None, neural: ai.Result | None = None) -> np.ndarray:
+    return render_corrected(_corrected(linear, edit, lens, iso, noise, neural), edit, bits=bits)
+
+
+def _corrected(linear, edit, lens, iso, noise, neural):
     corrected = optics.correct(source_pixels(linear, edit, neural), lens, *edit.lens_settings)
     if edit.standard_denoise or edit.sharpen:
         corrected = detail.apply(corrected, denoise=edit.standard_denoise, sharpen=edit.sharpen,
                                  noise=noise or detail.measure(linear, iso))
-    return render_corrected(corrected, edit, bits=bits)
+    return corrected
 
 
 def render_corrected(corrected: np.ndarray, edit: Edit, *, bits: int = 8) -> np.ndarray:

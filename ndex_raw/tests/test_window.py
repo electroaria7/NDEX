@@ -99,6 +99,21 @@ class WindowTests(unittest.TestCase):
         self.settle()
         self.assertFalse(w.canvas.native or w.zoom.isChecked())
 
+    def test_grading_undo_and_band_switch(self):
+        w = self.w
+        w.tabs.setCurrentIndex(2)
+        w.grading.curve[1][0].setValue(18)
+        w.grading.band.setCurrentIndex(3)
+        w.grading.hsl[0][0].setValue(30)
+        self.settle()
+        self.assertEqual(w.edit.hsl[3], (30, 0, 0))
+        w.undo.click()
+        self.settle()
+        self.assertEqual(w.edit, Edit(curve=(0, 18, 0)))
+        w.switch_crop()
+        self.assertTrue(w.canvas.cropping)
+        self.settle()
+
     def test_change_photo_undo_comparison_and_restore(self):
         w = self.w
         self.assertEqual(len(w.paths), 2)

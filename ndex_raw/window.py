@@ -24,6 +24,7 @@ from ndex_raw.filmstrip import Filmstrip
 from ndex_raw.canvas import Canvas, clamp, fit_crop
 from ndex_raw.engine import Edit
 from ndex_raw.equipment import Equipment
+from ndex_raw.grading import Grading
 from ndex_raw.inspect_detail import DetailDialog
 from ndex_raw.recipes import (
     camera_profile_path, equipment_default, initial_edit, profile_only, recipe_path, save_default, save_recipe,
@@ -284,6 +285,9 @@ class Window(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.addTab(self._adjustments(), _("Basic edits"))
         self.tabs.addTab(self._crop_panel(), _("Crop & level"))
+        self.grading = Grading(self)
+        self.tabs.addTab(self.grading, _("Color"))
+        self.canvas.sampled.connect(self.sample)
         self.tabs.currentChanged.connect(self.change_mode)
         scroll.setWidget(self.tabs)
         self.frame = _button(_("Save PNG and open in Frame"), lambda: self.save_dialog(True))
@@ -556,6 +560,7 @@ class Window(QMainWindow):
             if self.profile.count() == 2 and self.recent:
                 self.profile.addItem(_("Reference match"), "reference")
             self.profile.setCurrentIndex(self.profile.findData(self.edit.profile))
+        self.grading.refresh()
         self.canvas.crop = self.edit.crop
         self.canvas.update()
         for key, slider in self.sliders.items():
@@ -665,6 +670,14 @@ class Window(QMainWindow):
         except OSError as exc:
             QMessageBox.warning(self, "NDEX RAW", _("Could not save local edits.") + f"\n{exc}")
 
+    def sample(self, x, y):
+        self.grading.dropper.setChecked(False)
+        if self.task:
+            self.status.setText(_("Wait for the preview and sample again."))
+            return
+        self._submit("sample", engine.sample_wb, self.small.pixels, self.edit, self.equipment.optics,
+                     self.small.noise, self.small.neural, x, y)
+
     def toggle_zoom(self):
         self.canvas.pan = QPointF()
         if self.zoom.isChecked() and self.canvas.cropping:
@@ -673,6 +686,7 @@ class Window(QMainWindow):
             self.request_preview()
 
     def change_mode(self, index):
+        self.grading.dropper.setChecked(False)
         if index == 1:
             self.zoom.setChecked(False)
         self.level.setChecked(False)
@@ -685,7 +699,7 @@ class Window(QMainWindow):
 
     def switch_crop(self):
         if self.tabs.isEnabled():
-            self.tabs.setCurrentIndex(1 - self.tabs.currentIndex())
+            self.tabs.setCurrentIndex(0 if self.tabs.currentIndex() == 1 else 1)
 
     def compare_clicked(self):
         self.tabs.setCurrentIndex(0)
@@ -1022,6 +1036,8 @@ class Window(QMainWindow):
                 self._ai_ready(result)
             elif kind in ("batch", "sync", "revert"):
                 self.job_finished(kind, result)
+            elif kind == "sample":
+                self.commit(replace(self.edit, warmth=result[0], tint=result[1]))
             elif kind == "match":
                 self.matched(*result)
             elif kind == "preview":
@@ -1146,7 +1162,7 @@ QComboBox QAbstractItemView { background: #26272c; selection-background-color: #
 QPushButton:disabled, QPushButton#primary:disabled, QFrame#panel QPushButton:disabled,
 QFrame#panel QLabel:disabled { color: #888990; background: #1c1d21; }
 QTabWidget::pane { border: none; }
-QTabBar::tab { padding: 9px 12px; width: 108px; color: #bcbfc8; background: #131417; }
+QTabBar::tab { padding: 9px 3px; width: 78px; color: #bcbfc8; background: #131417; }
 QTabBar::tab:selected { background: #34353b; color: #ff9362; font-weight: 650; }
 QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: #50535c; }
 QSlider::handle:horizontal { margin: -5px 0; width: 14px; border-radius: 7px; background: #f1f1f4; }

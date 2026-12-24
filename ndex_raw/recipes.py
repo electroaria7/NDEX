@@ -67,7 +67,15 @@ def _read_optional(path: Path) -> Edit | None:
         return None
     if not isinstance(data, dict) or data.get("version") not in (1, 2) or not isinstance(data.get("edit"), dict):
         raise ValueError("Invalid NDEX RAW recipe")
-    values = data["edit"]
+    return parse_edit(data["edit"])
+
+
+def parse_edit(values):
+    values = dict(values)
+    if "curve" in values:
+        values["curve"] = tuple(values["curve"])
+    if "hsl" in values:
+        values["hsl"] = tuple(tuple(row) for row in values["hsl"])
     if "crop" in values:
         values["crop"] = tuple(values["crop"])
     if values.get("calibration") is not None:

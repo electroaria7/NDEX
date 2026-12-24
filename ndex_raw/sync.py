@@ -11,13 +11,14 @@ from ndex_raw import engine, recipes
 GROUPS = {
     "light": ("exposure", "contrast", "highlights", "shadows", "whites", "blacks"),
     "color": ("warmth", "tint", "saturation"),
+    "grading": ("curve", "hsl"),
     "profile": ("profile", "calibration"),
     "lens": ("distortion", "vignetting", "chromatic_aberration", "axial_aberration"),
     "detail": ("denoise", "sharpen", "ai_denoise"),
     "framing": ("crop", "angle"),
     "amount": ("ai_amount",),
 }
-DEFAULT = ("light", "color", "profile", "lens", "detail")
+DEFAULT = ("light", "color", "grading", "profile", "lens", "detail")
 
 
 def merge(original, copied, groups, camera_key, equipment):

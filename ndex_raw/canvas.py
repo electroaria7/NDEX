@@ -42,6 +42,8 @@ class Canvas(QWidget):
     choose = Signal()
     cropped = Signal(tuple)
     levelled = Signal(float)
+    sampled = Signal(float, float)
+    sampling = False
 
     def __init__(self):
         super().__init__()
@@ -164,6 +166,10 @@ class Canvas(QWidget):
         pt = event.position()
         if not self.area().contains(pt):
             return
+        if self.sampling:
+            box = self.area()
+            self.sampled.emit((pt.x()-box.x())/box.width(), (pt.y()-box.y())/box.height())
+            return
         visible = self.area().intersected(QRectF(self.rect()))
         divider = visible.left() + self.divider * visible.width()
         self.panning = self.native and (self.before.isNull() or abs(pt.x()-divider) > 15)
@@ -179,7 +185,9 @@ class Canvas(QWidget):
         pos = event.position()
         if self.anchor is None:
             cursor = Qt.ArrowCursor
-            if self.native:
+            if self.sampling:
+                cursor = Qt.CrossCursor
+            elif self.native:
                 cursor = Qt.OpenHandCursor
             elif self.cropping:
                 corner = self.corner_at(pos)

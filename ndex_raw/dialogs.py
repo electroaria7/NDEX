@@ -24,7 +24,8 @@ def groups(parent, count):
     dialog.setWindowTitle(_("Apply edits to {count} photos").format(count=count))
     layout = QVBoxLayout(dialog)
     checks = {}
-    for key, label in (("light", _("Light")), ("color", _("Color")), ("profile", _("Profile")),
+    for key, label in (("light", _("Light")), ("color", _("Color")),
+                       ("grading", _("Tone curve and HSL")), ("profile", _("Profile")),
                        ("lens", _("Auto lens corrections")), ("detail", _("Auto detail")),
                        ("framing", _("Crop & level")), ("amount", _("AI denoise strength"))):
         check = QCheckBox(label)
