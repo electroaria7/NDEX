@@ -78,6 +78,25 @@ class AppFlowTests(unittest.TestCase):
         self.controller.thread_pool.waitForDone(5000)
         QApplication.processEvents()
 
+    def test_restore_autosave_updates_selection_and_framing_controls(self):
+        saved = self.root / "last.ndexframe"
+        self.window.enable_projects(saved)
+        for name in ("a.png", "b.png"):
+            Image.new("RGB", (72, 48), "red").save(self.root / name)
+        self.controller.import_paths([self.root])
+        state = self.controller.state
+        self._wait_until(lambda: len(state.sources) == 2)
+        self.controller.select(state.sources[1].path)
+        self.window.scale_spin.setValue(72)
+        self.window.x_spin.setValue(.25)
+        self._wait_until(lambda: saved.exists() and not self.window._save_timer.isActive())
+        self.window.scale_spin.setValue(96)
+        self.window.restore_project(saved)
+        self._wait_until(lambda: self.window.scale_spin.value() == 72)
+        self.assertEqual(self.window.x_spin.value(), .25)
+        self.assertEqual(state.selected_path, state.sources[1].path)
+        self.assertEqual(self.window.thumbnail_view.currentRow(), 1)
+
     def test_import_override_preflight_rename_and_export_all(self) -> None:
         source_dir = self.root / "masters"
         output_dir = self.root / "output"

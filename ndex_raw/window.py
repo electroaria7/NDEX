@@ -219,6 +219,7 @@ class Window(QMainWindow):
         self.redo = _button("↷", lambda: self.restore(False))
         self.redo.setToolTip(_("Redo RAW edit (Ctrl+Y)"))
         self.compare = _button(_("Before / after"), self.compare_clicked, toggle=True)
+        self.compare.setToolTip(_("Y · Drag to compare. Shift+Y cycles before, after and split. Double-click to center."))
         self.reset = _button(_("Reset all"), lambda: self.reset_crop(all_edits=True))
         for control in (self.undo, self.redo, self.compare, self.reset):
             tools.addWidget(control)
@@ -307,6 +308,7 @@ class Window(QMainWindow):
         for key, fn in (("Ctrl+O", self.choose_files), ("Ctrl+E", self.export_button.click),
                         ("Ctrl+C", self.copy_button.click), ("Ctrl+V", self.paste_button.click),
                         ("Ctrl+Z", self.undo.click), ("Ctrl+Y", self.redo.click),
+                        ("Shift+Y", self.cycle_compare),
                         ("Z", self.zoom.click), ("Y", self.compare.click), ("R", self.switch_crop),
                         ("Left", self.prev.click), ("Right", self.next.click)):
             QShortcut(key, self, activated=fn)
@@ -717,6 +719,16 @@ class Window(QMainWindow):
     def switch_crop(self):
         if self.tabs.isEnabled():
             self.tabs.setCurrentIndex(0 if self.tabs.currentIndex() == 1 else 1)
+
+    def cycle_compare(self):
+        if not self.compare.isEnabled():
+            return
+        if not self.compare.isChecked():
+            self.compare.click()
+            self.canvas.divider = 1.
+        else:
+            self.canvas.divider = {1.: 0., 0.: .5}.get(self.canvas.divider, 1.)
+        self.canvas.update()
 
     def compare_clicked(self):
         self.tabs.setCurrentIndex(0)

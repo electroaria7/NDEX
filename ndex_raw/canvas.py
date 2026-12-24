@@ -130,7 +130,12 @@ class Canvas(QWidget):
             p.drawEllipse(QPointF(x, visible.center().y()), 15, 15)
             p.setPen(Qt.black)
             p.drawText(QRectF(x-15, visible.center().y()-15, 30, 30), Qt.AlignCenter, "‹  ›")
-            for left, name in ((visible.left()+12, _("Before")), (visible.right()-72, _("After"))):
+            tags = []
+            if self.divider > 0:
+                tags.append((visible.left()+12, _("Before")))
+            if self.divider < 1:
+                tags.append((visible.right()-72, _("After")))
+            for left, name in tags:
                 tag = QRectF(left, visible.top()+12, 60, 25)
                 p.fillRect(tag, QColor(15, 16, 20, 205))
                 p.setPen(Qt.white)
@@ -171,6 +176,14 @@ class Canvas(QWidget):
         if self.leveling and self.anchor is not None:
             painter.setPen(QPen(QColor("#ff783b"), 3))
             painter.drawLine(self.anchor, self.tip)
+
+    def mouseDoubleClickEvent(self, event):
+        if not self.before.isNull() and not self.cropping and not self.tool:
+            self.divider = .5
+            self.update()
+            event.accept()
+        else:
+            super().mouseDoubleClickEvent(event)
 
     def mousePressEvent(self, event):
         if event.button() != Qt.LeftButton:

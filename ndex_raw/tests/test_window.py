@@ -62,6 +62,15 @@ class WindowTests(unittest.TestCase):
         presets = [button.text() for button in self.w.findChildren(QPushButton, "preset")]
         self.assertFalse([text for text in presets if "&" in text.replace("&&", "")])
 
+    def test_compare_cycle_keeps_edit_and_switches_to_split(self):
+        before = self.w.edit
+        for divider in (1., 0., .5):
+            self.w.cycle_compare()
+            self.settle()
+            self.assertFalse(self.w.canvas.before.isNull())
+            self.assertEqual(self.w.canvas.divider, divider)
+            self.assertEqual(self.w.edit, before)
+
     def test_multi_sync_filter_and_recovery(self):
         w = self.w
         w.sliders["exposure"].setValue(20)

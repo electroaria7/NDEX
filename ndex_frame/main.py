@@ -30,6 +30,7 @@ _BUILTIN_OUTPUT_ID = "builtin.instagram-feed-hq"
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=NDEX_FRAME_TITLE)
     parser.add_argument("--open", action="store_true", help=_("Open the GUI (Launcher compatibility)."))
+    parser.add_argument("--resume-project", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--source", type=Path, help=_("Master image folder to import after startup."))
     parser.add_argument(
         "--handoff",
@@ -162,6 +163,8 @@ def _run_gui(args: argparse.Namespace) -> int:
     )
     controller = WorkspaceController(state, preview_cache=PreviewCache(preview_cache.location(), managed=True))
     window = MainWindow(controller, preset_store=store)
+    autosave = root / "last.ndexframe"
+    window.enable_projects(autosave)
 
     def remember_frame_session() -> None:
         folders: dict[str, str] = {}
@@ -169,7 +172,7 @@ def _run_gui(args: argparse.Namespace) -> int:
             folders["source"] = str(controller.state.sources[0].path.parent)
         if controller.state.output_directory is not None:
             folders["output"] = str(controller.state.output_directory)
-        context = {"handoff": str(window.handoff_path) if window.handoff_path is not None else ""}
+        context = {"handoff": str(window.handoff_path or ""), "frame_project": True}
         if not folders and window.handoff_path is None:
             return
         from ndex_common.session import remember
@@ -212,10 +215,21 @@ def _run_gui(args: argparse.Namespace) -> int:
         )
     handoff = args.handoff
     source = args.source
-    if handoff is not None:
+    resume = False
+    if args.resume_project and args.retry is None and autosave.is_file():
+        from ndex_frame.services.project import load
+        try:
+            resume = load(autosave).matches(source, handoff)
+        except (ValueError, TypeError, OSError, AttributeError, KeyError):
+            pass
+    if resume:
+        QTimer.singleShot(0, lambda: window.restore_project(autosave, handoff=handoff))
+    elif handoff is not None:
         QTimer.singleShot(0, lambda: window.queue_handoff(handoff))
     elif source is not None:
         QTimer.singleShot(0, lambda: window.queue_source(source))
+    elif not args.open and args.retry is None and args.output is None and autosave.is_file():
+        QTimer.singleShot(0, lambda: window.restore_project(autosave))
     if args.retry is not None:
         retry = args.retry
         QTimer.singleShot(0, lambda: window.queue_job_results(retry))

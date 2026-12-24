@@ -41,28 +41,36 @@ class WorkspaceState:
         output_profile: OutputProfile,
         output_directory: Path | None = None,
     ) -> None:
-        self.sources = list(sources or [])
+        self.sources = sources or []
         self.selected_path = self.sources[0].path if self.sources else None
         self.working_frame = working_frame
         self.output_profile = output_profile
         self.output_directory = output_directory
         self.overrides: dict[Path, ImageOverride] = {}
 
+    @property
+    def sources(self) -> list[SourceItem]:
+        return self._sources
+
+    @sources.setter
+    def sources(self, sources):
+        self._sources = list(sources)
+        self._by_path = {source.path: source for source in self._sources}
+
     def replace_sources(self, sources: list[SourceItem]) -> None:
-        self.sources = list(sources)
+        self.sources = sources
         self.selected_path = self.sources[0].path if self.sources else None
         self.overrides.clear()
 
     def select(self, path: Path) -> None:
-        if path not in {source.path for source in self.sources}:
+        if path not in self._by_path:
             raise ValueError(f"Unknown source: {path}")
         self.selected_path = path
 
     def source(self, path: Path) -> SourceItem:
-        for source in self.sources:
-            if source.path == path:
-                return source
-        raise ValueError(f"Unknown source: {path}")
+        if path not in self._by_path:
+            raise ValueError(f"Unknown source: {path}")
+        return self._by_path[path]
 
     def effective_framing(self, path: Path) -> tuple[float, float, float]:
         override = self.overrides.get(path)
@@ -264,12 +272,14 @@ class WorkspaceController(QObject):
         recursive: bool = False,
         origin: str = "",
         extra_raw: int = 0,
+        project=None,
     ) -> None:
         if self._shutting_down:
             return
         if self._current_import is not None:
             self._current_import.cancel.cancel()
         job = _ImportRunnable(paths, recursive, origin, extra_raw)
+        job.project = project
         self._current_import = job
         self._jobs.add(job)
         job.signals.completed.connect(self._finish_import, Qt.ConnectionType.QueuedConnection)
@@ -290,7 +300,13 @@ class WorkspaceController(QObject):
         self._requested_preview_key = None
         if warning:
             self.errorOccurred.emit(warning)
-        self.state.replace_sources(sources)
+        project = getattr(job, "project", None)
+        if project is None:
+            self.state.replace_sources(sources)
+        elif not project.apply(self.state, sources):
+            self.errorOccurred.emit(_("Could not restore all project photos. Reconnect the source drive."))
+            self._emit_busy()
+            return
         if status:
             self.importStatus.emit(status)
         source_folder = getattr(job, "source_folder", None)

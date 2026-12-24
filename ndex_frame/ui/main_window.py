@@ -159,7 +159,62 @@ class MainWindow(QMainWindow):
         self.close()
         return clean
 
+    def enable_projects(self, autosave):
+        self._autosave = autosave
+        self._save_timer = QTimer(self)
+        self._save_timer.setSingleShot(True)
+        self._save_timer.setInterval(750)
+        self._save_timer.timeout.connect(self._save_project)
+        menu = self.menuBar().addMenu(_("Project"))
+        menu.addAction(_("Open project…"), self._choose_project)
+        save_as = menu.addAction(_("Save project as…"), self._save_project_as)
+        menu.addAction(_("Restore last session"), lambda: self.restore_project(self._autosave))
+        menu.aboutToShow.connect(lambda: save_as.setEnabled(bool(self.controller.state.sources)))
+
+    def _choose_project(self):
+        name, _filter = QFileDialog.getOpenFileName(self, _("Open project…"), "", "NDEX (*.ndexframe)")
+        if name:
+            self.restore_project(Path(name))
+
+    def restore_project(self, path, *, handoff=None):
+        from ndex_frame.services.project import load
+
+        if self._busy or self.pending_retry or self.controller._export_thread is not None:
+            return
+        try:
+            project = load(path)
+            if any(not p.is_file() for p in project.paths):
+                self.show_nonfatal_error(_("Could not restore all project photos. Reconnect the source drive."))
+                return
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            self.show_nonfatal_error(_("Could not open project: {error}").format(error=exc))
+            return
+        self.handoff_path = handoff
+        self.controller.import_paths(project.paths, project=project)
+
+    def _save_project_as(self):
+        name, _filter = QFileDialog.getSaveFileName(self, _("Save project as…"), "Frame.ndexframe",
+                                                    "NDEX (*.ndexframe)")
+        if name:
+            if not name.lower().endswith(".ndexframe"):
+                self.show_nonfatal_error(_("Use the .ndexframe extension."))
+                return
+            self._save_project(Path(name))
+
+    def _save_project(self, path=None):
+        from ndex_frame.services.project import save
+
+        if not self.controller.state.sources or self.pending_retry:
+            return
+        try:
+            save(path or self._autosave, self.controller.state, handoff=self.handoff_path if path is None else None)
+        except (OSError, ValueError) as exc:
+            self.statusBar().showMessage(_("Could not save project: {error}").format(error=exc))
+
     def closeEvent(self, event: QCloseEvent) -> None:
+        if hasattr(self, "_save_timer") and self._save_timer.isActive():
+            self._save_timer.stop()
+            self._save_project()
         # Thumbnail jobs are short; never leave them running past the window.
         self.thumbnail_loader.shutdown()
         if self._close_ready:
@@ -828,6 +883,16 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def _sources_changed(self) -> None:
+        state = self.controller.state
+        for combo, value in ((self.frame_preset_combo, state.working_frame),
+                             (self.output_profile_combo, state.output_profile)):
+            with QSignalBlocker(combo):
+                exact = next((i for i in range(combo.count()) if combo.itemData(i) == value), None)
+                if exact is not None:
+                    combo.setCurrentIndex(exact)
+                elif not self._select_combo(combo, value.id) or combo is self.output_profile_combo:
+                    combo.addItem(value.name, value)
+                    combo.setCurrentIndex(combo.count() - 1)
         current = {source.path for source in self.controller.state.sources}
         if current != self._known_source_paths:
             self._source_export_status.clear()
@@ -991,6 +1056,8 @@ class MainWindow(QMainWindow):
 
     def _sync_controls(self) -> None:
         state = self.controller.state
+        if hasattr(self, "_save_timer") and state.sources and not self.pending_retry:
+            self._save_timer.start()
         frame = state.working_frame
         self._update_output_folder_label()
         self._refresh_frame_preset_marker()

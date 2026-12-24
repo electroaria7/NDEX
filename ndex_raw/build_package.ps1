@@ -21,6 +21,7 @@ python -m PyInstaller `
     --add-binary "$ov\tbb*.dll;openvino/libs" `
     --add-data "$ov\cache.json;openvino/libs" `
     --add-data "$PSScriptRoot\bayer_v1.npz;ndex_raw" `
+    --add-data "$PSScriptRoot\bayer_conv.ptx;ndex_raw" `
     --exclude-module openvino.tools --exclude-module openvino_telemetry `
     --collect-submodules numpy._core --hidden-import numpy._core._exceptions `
     --add-data "$repo\vendor\exiftool;vendor\exiftool" `

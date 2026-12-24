@@ -41,6 +41,86 @@ class AITests(unittest.TestCase):
         self.source = self.root / "고감도.dng"
         write_dng(self.source, iso=6400, noisy=True)
 
+    def test_cuda_auto_retries_on_cpu_and_explicit_errors_preserve_input(self):
+        with patch.object(ai.nvidia, "best_device", return_value=object()), rawpy.imread(str(self.source)) as raw:
+            original = raw.raw_image_visible.copy()
+            with patch.object(ai, "_filter", side_effect=RuntimeError("driver")) as run:
+                with self.assertRaises(RuntimeError):
+                    ai.apply(raw, 6400, device="CUDA")
+                self.assertEqual(run.call_count, 1)
+            np.testing.assert_array_equal(raw.raw_image_visible, original)
+            with patch.object(ai, "_filter", side_effect=CancelledError) as run:
+                with self.assertRaises(CancelledError):
+                    ai.apply(raw, 6400, device="auto")
+                self.assertEqual(run.call_count, 1)
+            with patch.object(ai, "_filter", side_effect=[MemoryError(), original]) as run:
+                self.assertEqual(ai.apply(raw, 6400, device="auto")[1], "CPU")
+                self.assertEqual([c.args[4] for c in run.call_args_list], ["CUDA", "CPU"])
+
+    def test_cuda_tile_sizes_have_the_same_boundaries(self):
+        from ndex_raw.cuda import tile_size
+        data = np.random.default_rng(12).integers(500, 8100, size=(631, 659), dtype=np.uint16)
+        def model(inputs):
+            return [inputs[0] * .4]
+        results = []
+        for free, size in [(200, 168), (768, 320), (4096, 624)]:
+            self.assertEqual(tile_size(free * 2**20), size)
+            results.append(ai._tiles(data, np.zeros(4, np.float32), 16383, 1.5, "CUDA", None, model, size))
+        np.testing.assert_array_equal(results[0], results[1])
+        np.testing.assert_array_equal(results[0], results[2])
+
+    def test_cuda_context_cleanup_after_allocation_failure(self):
+        from ndex_raw import cuda
+        def driver_call(symbol, *args):
+            if symbol == "cuMemAlloc_v2":
+                raise RuntimeError("allocation failed")
+        with patch.object(cuda, "best_device", return_value=SimpleNamespace(index=0)), patch.object(
+                cuda, "call", side_effect=driver_call) as driver:
+            with self.assertRaisesRegex(RuntimeError, "allocation failed"):
+                with cuda.compiled():
+                    self.fail("unexpected success")
+            self.assertEqual(driver.call_args.args[0], "cuCtxDestroy_v2")
+
+    def test_cuda_dispatch_and_buffers_without_hardware(self):
+        import ctypes as ct
+        from ndex_raw import cuda
+
+        allocations, calls = [], []
+
+        def driver_call(symbol, *args):
+            if symbol == "cuMemAlloc_v2":
+                allocations.append(len(allocations) + 100)
+                args[0]._obj.value = allocations[-1]
+            elif symbol == "cuLaunchKernel":
+                params = args[-2]
+                src, weights, bias, dst = [ct.c_uint64.from_address(p).value for p in params[:4]]
+                size, inputs, relu = [ct.c_int.from_address(p).value for p in params[4:]]
+                calls.append((src, dst, inputs, args[3], relu))
+                self.assertEqual(size, 168)
+                self.assertEqual([weights, bias], allocations[len(calls)*2:len(calls)*2+2])
+            elif symbol == "cuMemcpyDtoH_v2":
+                self.assertEqual(args[1].value, allocations[0])
+                ct.memset(args[0], 0, args[2].value)
+
+        with patch.object(cuda, "best_device", return_value=SimpleNamespace(index=0)), patch.object(
+                cuda, "call", side_effect=driver_call):
+            with cuda.compiled() as model:
+                result, = model([np.ones((1, 4, 168, 168), dtype=np.float32)])
+                self.assertFalse(result.any())
+        self.assertEqual(calls, [(100, 101, 4, 24, 1), (101, 100, 24, 24, 1),
+                                 (100, 101, 24, 24, 1), (101, 100, 24, 24, 1),
+                                 (100, 101, 24, 24, 1), (101, 100, 24, 4, 0)])
+
+    def test_real_nvidia_inference_when_available(self):
+        if not ai.nvidia.best_device():
+            self.skipTest("No NVIDIA device")
+        with rawpy.imread(str(self.source)) as raw:
+            self.assertEqual(ai.apply(raw, 6400, device="CUDA")[1], "CUDA")
+            cuda_result = raw.raw_image_visible.copy()
+        with rawpy.imread(str(self.source)) as raw:
+            ai.apply(raw, 6400, device="CPU")
+            np.testing.assert_allclose(cuda_result, raw.raw_image_visible, atol=2)
+
     def test_sensor_network_on_cpu_reduces_grain_without_washing_out_the_edge(self):
         original = self.source.read_bytes()
         with rawpy.imread(str(self.source)) as raw:
@@ -85,7 +165,8 @@ class AITests(unittest.TestCase):
             Edit(ai_denoise=1)
         self.assertEqual(profile_only(Edit(ai_denoise=True, ai_amount=40)), Edit())
 
-    def test_cpu_fallback_and_cancellation_leave_sensor_source_intact_on_failure(self):
+    @patch("ndex_common.nvidia.best_device", return_value=None)
+    def test_cpu_fallback_and_cancellation_leave_sensor_source_intact_on_failure(self, _device):
         def cancel(*args):
             raise CancelledError()
 

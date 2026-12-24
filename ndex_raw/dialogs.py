@@ -24,14 +24,25 @@ def groups(parent, count):
     dialog.setWindowTitle(_("Apply edits to {count} photos").format(count=count))
     layout = QVBoxLayout(dialog)
     checks = {}
-    for key, label in (("light", _("Light")), ("color", _("Color")),
+    for key, label in (("exposure", _("Exposure")), ("tone", _("Contrast and tones")),
+                       ("color", _("Color")),
                        ("grading", _("Tone curve and HSL")), ("profile", _("Profile")),
                        ("lens", _("Auto lens corrections")), ("detail", _("Auto detail")),
-                       ("framing", _("Crop & level")), ("amount", _("AI denoise strength"))):
+                       ("crop", _("Crop")), ("angle", _("Straighten")), ("amount", _("AI denoise strength"))):
         check = QCheckBox(label)
-        check.setChecked(key in sync.DEFAULT)
+        check.setChecked(key in sync.DEFAULT or key in ("exposure", "tone"))
         checks[key] = check
         layout.addWidget(check)
+    def check_all(value):
+        for box in checks.values():
+            box.setChecked(value)
+
+    row = QHBoxLayout()
+    for label, value in ((_("Select all"), True), (_("Clear selection"), False)):
+        button = QPushButton(label)
+        button.clicked.connect(lambda checked=False, value=value: check_all(value))
+        row.addWidget(button)
+    layout.addLayout(row)
     layout.addWidget(QLabel(_("Reference matches only transfer to the same camera model.")))
     actions(dialog, layout, _("Apply"))
     return [key for key, check in checks.items() if check.isChecked()] if dialog.exec() else []
