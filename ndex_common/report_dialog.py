@@ -413,6 +413,9 @@ def _item_segments(report: JobReport) -> list[tuple[str, str]]:
         if runs:
             runs.append(("\n", ""))
         runs.append((f"{status} ({len(items)})\n", "heading"))
+        if len(items) > 500 and not items[0].is_problem:
+            runs.append((_("Showing the first 500 entries. Save CSV for the full list.") + "\n", "muted"))
+            items = items[:500]
         for item in items:
             if item.is_problem:
                 runs.append((f"\u26a0 {item.problem_line}\n", "problem row"))

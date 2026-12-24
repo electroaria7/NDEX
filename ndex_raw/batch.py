@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Event
 
-from ndex_common import workflow
+from ndex_common import raw_journal, workflow
 from ndex_common.i18n import _
 from ndex_common.launch import launch_app
 from ndex_common.raw_formats import is_raw_path
@@ -82,38 +82,40 @@ def _one(path, options, cancel):
 def run(paths, options, cancel=None, progress=None, *, previous=None):
     cancel = cancel or Event()
     result = Report()
-    items = []
-    for i, path in enumerate(paths, 1):
-        if cancel.is_set():
-            break
-        try:
-            if progress:
-                progress(i, len(paths), path.name)
-            output = _one(path, options, cancel)
-        except (CancelledError, KeyboardInterrupt):
-            cancel.set()
-            break
-        except Exception as exc:
-            items.append(dict(path=str(path), status="failed", detail=str(exc)))
-            result.errors.append(f"{path} · {exc}")
-        else:
-            result.outputs.append(output)
-            items.append(dict(path=str(path), status="exported", destination=str(output)))
-    result.cancelled = cancel.is_set()
-    pending = len(paths) - len(items)
-    items.extend(dict(path=str(p), status="pending") for p in paths[len(items):])
-    for item in items:
-        item["path"] = str(Path(item["path"]).absolute())
-    source = str(paths[0].absolute().parent) if paths else ""
-    result.manifest = workflow.record_job(
-        app="raw", type="export", source=source, destination=str(options.folder.absolute()),
-        folders={"source": source, "output": str(options.folder)}, items=items,
-        counts={"exported": len(result.outputs), "failed": len(result.errors), "pending": pending},
-        context={"batch": True, "cancelled": result.cancelled, "format": options.format,
-                 "quality": options.quality, "long_edge": options.edge, "frame": options.frame,
-                 "continued_from": str(previous or "")})
+    try:
+        job = raw_journal.plan(paths, options, previous)
+    except (ValueError, TypeError, KeyError):
+        result.errors.append(_("Invalid RAW job."))
+        return result
+    try:
+        with raw_journal.Journal(job) as journal:
+            for i, path in enumerate(paths, 1):
+                if cancel.is_set():
+                    break
+                try:
+                    if progress:
+                        progress(i, len(paths), path.name)
+                    output = _one(path, options, cancel)
+                except (CancelledError, KeyboardInterrupt):
+                    cancel.set()
+                    break
+                except Exception as exc:
+                    journal.complete(dict(status="failed", detail=str(exc)))
+                    result.errors.append(f"{path} · {exc}")
+                else:
+                    result.outputs.append(output)
+                    journal.complete(dict(status="exported", destination=str(output)))
+            result.cancelled = cancel.is_set()
+            result.manifest = journal.finish(result.cancelled)
+    except OSError:
+        result.cancelled = True
     if not result.manifest:
         result.errors.append(_("Could not save job history."))
-    if options.frame and result.outputs and not result.cancelled and not open_frame(result.outputs):
-        result.errors.append(_("Master saved. Open it in NDEX Frame manually."))
+    if options.frame and result.outputs and not result.cancelled:
+        masters = [Path(item["destination"]) for item in job["items"] if item["status"] == "exported"]
+        ready = [p for p in masters if p.suffix.lower() == ".png" and p.is_file()]
+        if len(ready) != len(masters):
+            result.errors.append(_("Some previous exports are missing. Check the output folder."))
+        if ready and not open_frame(ready):
+            result.errors.append(_("Master saved. Open it in NDEX Frame manually."))
     return result

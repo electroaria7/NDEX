@@ -29,7 +29,8 @@ APPS = {
     "NDEX_Auto_Selector": dict(script="ndex_auto_selector/main.py", modules=["ndex_auto_selector.ndex_auto_selector"]),
     "NDEX_RAW": dict(
         script="ndex_raw/main.py", modules=["numpy._core"],
-        datas=tool + [(str(repo / "ndex_raw/bayer_v1.npz"), "ndex_raw"), (str(ov / "cache.json"), "openvino/libs")]
+        datas=tool + [(str(repo / "ndex_raw/bayer_conv.ptx"), "ndex_raw"),
+                      (str(repo / "ndex_raw/bayer_v1.npz"), "ndex_raw"), (str(ov / "cache.json"), "openvino/libs")]
         + collect_data_files("lensfunpy") + copy_metadata("rawpy") + copy_metadata("numpy"),
         binaries=ov_libs + collect_dynamic_libs("rawpy") + collect_dynamic_libs("lensfunpy")),
     "NDEX_Frame": dict(script="ndex_frame/main.py", modules=["ndex_frame"],

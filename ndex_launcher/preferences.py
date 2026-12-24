@@ -3,10 +3,15 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import os
+from pathlib import Path
+import webbrowser
+
+from ndex_launcher import maintenance
+from ndex_common.version import NDEX_VERSION
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from ndex_common import crashlog, osenv, performance, preview_cache, settings
+from ndex_common import crashlog, nvidia, osenv, performance, preview_cache, settings
 from ndex_common.i18n import _, configured_language
 
 
@@ -33,11 +38,25 @@ class Preferences(tk.Toplevel):
         storage = ttk.Frame(book, padding=16)
         book.add(general, text=_("Language and performance"))
         book.add(storage, text=_("Storage and diagnostics"))
+        tools = ttk.Frame(book, padding=16)
+        book.add(tools, text=_("Backup and updates"))
+        ttk.Label(tools, text=_("Language, performance and RAW/Frame presets"), wraplength=410).pack(anchor="w")
+        ttk.Button(tools, text=_("Back up settings…"), command=self.backup).pack(anchor="w", pady=8)
+        ttk.Button(tools, text=_("Restore settings…"), command=self.restore).pack(anchor="w")
+        ttk.Separator(tools).pack(fill="x", pady=18)
+        ttk.Label(tools, text="NDEX " + NDEX_VERSION).pack(anchor="w")
+        self.check = ttk.Button(tools, text=_("Check GitHub for updates"), command=self.check_updates)
+        self.check.pack(anchor="w", pady=8)
+        self.gpu_status = ttk.Label(general, wraplength=430, text="NVIDIA CUDA …")
+        self.gpu_future = self.worker.submit(nvidia.best_device)
+        self.gpu_poll = self.after(100, self.poll_gpu)
+        self.update_poll = None
         self.modes = dict(zip(performance.MODES, (_("Auto"), _("Power saving"), _("Balanced"), _("High performance"))))
         self.combo(general, _("Language"), "language", dict(parent._language_choices()))
         self.combo(general, _("Performance mode"), "mode", self.modes)
         self.combo(general, _("AI denoise device"), "device",
-                   {"auto": _("Auto · GPU then CPU"), "CPU": _("CPU only"), "GPU": _("GPU only")})
+                   {"auto": _("Auto · GPU then CPU"), "CPU": _("CPU only"),
+                    "GPU": "Intel GPU · OpenVINO", "CUDA": "NVIDIA · CUDA"})
         self.combo(general, _("RAW processing threads"), "threads", self.options("threads", ""))
         self.combo(general, _("Preview long edge"), "edge", self.options("edge", " px"))
         self.combo(general, _("Thumbnail memory per app"), "memory", self.options("memory", " MiB"))
@@ -52,6 +71,7 @@ class Preferences(tk.Toplevel):
         ttk.Label(general, wraplength=430, justify="left", text=_(
             "Preview size affects RAW and Frame. Export resolution is unchanged. "
             "Reopen other apps to use the new settings.")).grid(row=8, columnspan=2, sticky="w")
+        self.gpu_status.grid(row=9, columnspan=2, sticky="w", pady=(6, 0))
         self.combo(storage, _("Frame disk cache limit"), "disk", self.options("disk", " GiB"))
         info = ttk.Frame(storage)
         info.grid(row=1, columnspan=2, sticky="ew")
@@ -136,6 +156,63 @@ class Preferences(tk.Toplevel):
         self.destroy()
         self.saved()
 
+    def backup(self):
+        name = filedialog.asksaveasfilename(parent=self, defaultextension=".json", confirmoverwrite=False,
+                                           initialfile="NDEX-settings.json", filetypes=[("JSON", "*.json")])
+        if name:
+            try:
+                maintenance.backup(Path(name), *self.read())
+                messagebox.showinfo(self.title(), _("Settings saved."), parent=self)
+            except (OSError, ValueError) as exc:
+                messagebox.showerror(self.title(), str(exc), parent=self)
+
+    def restore(self):
+        name = filedialog.askopenfilename(parent=self, filetypes=[("JSON", "*.json")])
+        if not name or not messagebox.askyesno(self.title(), _(
+                "Replace language and performance settings? Existing presets will be kept."), parent=self):
+            return
+        try:
+            count = maintenance.restore(Path(name), self.inputs["language"][1])
+        except (ValueError, TypeError, AttributeError, KeyError, OSError) as exc:
+            messagebox.showerror(self.title(), str(exc), parent=self)
+            return
+        messagebox.showinfo(self.title(), _("Settings restored. Presets added: {count}").format(count=count),
+                            parent=self)
+        self.destroy()
+        self.saved()
+
+    def poll_gpu(self):
+        if not self.gpu_future.done():
+            self.gpu_poll = self.after(100, self.poll_gpu)
+            return
+        self.gpu_poll = None
+        gpu = self.gpu_future.result()
+        self.gpu_status.configure(text=(f"{gpu.name} · {gpu.memory / 2**30:.1f} GiB VRAM"
+                                        if gpu else _("No compatible NVIDIA GPU detected.")))
+
+    def check_updates(self):
+        self.check.state(["disabled"])
+        self.check.configure(text=_("Checking…"))
+        self.update_future = self.worker.submit(maintenance.check_updates)
+        self.poll_updates()
+
+    def poll_updates(self):
+        if not self.update_future.done():
+            self.update_poll = self.after(120, self.poll_updates)
+            return
+        self.update_poll = None
+        self.check.configure(text=_("Check GitHub for updates"))
+        self.check.state(["!disabled"])
+        try:
+            tag = self.update_future.result()
+        except (OSError, ValueError, TypeError, AttributeError):
+            messagebox.showerror(self.title(), _("Could not check for updates."), parent=self)
+            return
+        if not tag:
+            messagebox.showinfo(self.title(), _("No newer version found."), parent=self)
+        elif messagebox.askyesno(self.title(), _("Open the download page for {tag}?").format(tag=tag), parent=self):
+            webbrowser.open(maintenance.RELEASES + "/tag/" + tag)
+
     def open_logs(self):
         try:
             osenv.open_path(crashlog.logs_dir())
@@ -181,5 +258,9 @@ class Preferences(tk.Toplevel):
     def destroy(self):
         if self.pending:
             self.after_cancel(self.pending)
+        if self.gpu_poll:
+            self.after_cancel(self.gpu_poll)
+        if self.update_poll:
+            self.after_cancel(self.update_poll)
         self.worker.shutdown(wait=False, cancel_futures=True)
         super().destroy()

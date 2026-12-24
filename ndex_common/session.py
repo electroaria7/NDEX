@@ -219,6 +219,8 @@ def launch_args(document: dict[str, Any]) -> list[str]:
         _add_existing_dir(args, "--work-folder", folders.get("work"))
         return args
     if app == "frame":
+        if document.get("context", {}).get("frame_project"):
+            args.append("--resume-project")
         handoff = usable_handoff(document)
         if handoff:
             args.extend(["--handoff", handoff])

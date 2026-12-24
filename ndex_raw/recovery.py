@@ -1,10 +1,11 @@
 """Reopen an interrupted batch from Launcher without decoding a photo in the editor."""
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from threading import Event
 
 from PySide6.QtCore import QEventLoop, QTimer, Qt
-from PySide6.QtWidgets import QMessageBox, QProgressDialog
+from PySide6.QtWidgets import QFileDialog, QMessageBox, QProgressDialog
 
 from ndex_common.i18n import _
 from ndex_common.preflight import inspect_files
@@ -15,7 +16,7 @@ from ndex_common.retry import retryable
 from ndex_raw import batch
 
 
-def recovery_plan(path):
+def recovery_plan(path, choose_folder=None):
     report = read_report(path)
     if not report or report.app != "raw" or not retryable(report):
         raise ValueError(_("No unfinished RAW files in this job."))
@@ -31,12 +32,27 @@ def recovery_plan(path):
                             ctx["long_edge"], ctx["frame"])
     if type(options.quality) is not int or type(options.edge) is not int or type(options.frame) is not bool:
         raise ValueError(_("Invalid RAW job."))
+    if options.folder.is_absolute() and not options.folder.is_dir() and choose_folder:
+        options = replace(options, folder=choose_folder(_("Select Output Folder"), options.folder))
     if not options.folder.is_absolute() or not options.folder.is_dir():
         raise ValueError(_("Reconnect the output folder before resuming."))
-    paths = list(dict.fromkeys(Path(item.path) for item in report.items
-                               if item.status in ("pending", "failed") and item.path))
-    if not all(p.is_absolute() and is_raw_path(p) for p in paths):
+    paths = [Path(item.path) for item in report.items if item.status in ("pending", "failed")]
+    if (not paths or len(set(paths)) != len(paths)
+            or any(item.status not in ("pending", "failed", "exported")
+                   or (item.status == "exported" and not Path(item.destination).is_absolute())
+                   for item in report.items)
+            or not all(p.is_absolute() and is_raw_path(p) for p in paths)):
         raise ValueError(_("Invalid RAW job."))
+    if choose_folder:
+        # Map missing folders individually. Never scan an unrelated directory.
+        replacements = {}
+        for i, source in enumerate(paths):
+            parent = source.parent
+            if parent not in replacements:
+                replacements[parent] = parent if parent.is_dir() else choose_folder(_("Locate RAW folder"), parent)
+            paths[i] = replacements[parent] / source.name
+        if len(set(paths)) != len(paths):
+            raise ValueError(_("Invalid RAW job."))
     return paths, options
 
 
@@ -51,14 +67,23 @@ def confirm_export(parent, paths, options):
     box.setTextFormat(Qt.PlainText)
     box.setWindowTitle("NDEX RAW")
     box.setText(info + "\n\n" + text)
+    box.setDetailedText("\n".join(map(str, paths)))
     box.setStandardButtons(QMessageBox.Ok | QMessageBox.Cancel)
     box.setDefaultButton(QMessageBox.Cancel if low else QMessageBox.Ok)
     return box.exec() == QMessageBox.Ok
 
 
 def retry_dialog(path):
+    def choose_folder(title, old):
+        name = QFileDialog.getExistingDirectory(None, f"{title} · {old}")
+        if not name:
+            raise InterruptedError
+        return Path(name)
+
     try:
-        paths, options = recovery_plan(path)
+        paths, options = recovery_plan(path, choose_folder)
+    except InterruptedError:
+        return 0
     except (OSError, ValueError, TypeError, KeyError) as exc:
         QMessageBox.warning(None, "NDEX RAW", str(exc))
         return 1

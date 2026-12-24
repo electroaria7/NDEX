@@ -375,3 +375,27 @@ class ExportSummary:
     messages: list[str] = field(default_factory=list)
     items: list[dict[str, str]] = field(default_factory=list)
     cancelled: bool = False
+
+
+def burst_groups(records, gap=1.0):
+    """Group visible shots by EXIF time, folder and camera, never by copy time."""
+    cameras = {}
+    for row in records:
+        if row.capture_datetime is None:
+            continue
+        key = (row.file_path.parent, row.camera_model, row.capture_datetime.tzinfo)
+        shots = cameras.setdefault(key, {})
+        if row.pair_group_id not in shots or row.media_type == "jpg":
+            shots[row.pair_group_id] = row
+    groups = []
+    for shots in cameras.values():
+        group = []
+        for row in sorted(shots.values(), key=lambda r: (r.capture_datetime, r.file_path.name)):
+            if group and (row.capture_datetime - group[-1].capture_datetime).total_seconds() > gap:
+                if len(group) > 1:
+                    groups.append(group)
+                group = []
+            group.append(row)
+        if len(group) > 1:
+            groups.append(group)
+    return sorted(groups, key=lambda group: group[0].capture_datetime.isoformat())

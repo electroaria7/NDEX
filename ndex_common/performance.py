@@ -9,7 +9,7 @@ import sys
 from ndex_common import settings
 
 MODES = ("auto", "eco", "balanced", "high")
-DEVICES = ("auto", "CPU", "GPU")
+DEVICES = ("auto", "CPU", "GPU", "CUDA")
 EDGES = (0, 1024, 1600, 2048, 2560)
 THREADS = (0, 1, 2, 4, 6, 8, 12, 16)
 DISK_GIB = (1, 2, 5, 10, 20)

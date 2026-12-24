@@ -323,6 +323,8 @@ class LauncherApp(tk.Tk):
 
     def open_job_results(self) -> None:
         """Show what every app's recent jobs copied, skipped, or failed on."""
+        from ndex_common.raw_journal import recover_interrupted
+        recover_interrupted()
         open_job_reports(self, title=NDEX_LAUNCHER_TITLE, open_in_app=self.retry_in_app)
 
     def retry_in_app(self, report) -> None:

@@ -9,8 +9,8 @@ from typing import Any, Iterable, Mapping
 from ndex_common import manifest, retention, session
 from ndex_common.locking import file_lock
 
-# Per-file records a manifest keeps for statuses that went fine. Problems are
-# always kept in full: they are what a retry reads. Totals live in counts.
+# Compatibility helper for sampled reports from earlier versions. New jobs
+# pass every item to write_manifest; only the results view limits its rows.
 KEEP_PER_STATUS = 500
 PROBLEM_STATUSES = frozenset({"failed", "error", "ambiguous", "missing"})
 
@@ -60,9 +60,8 @@ def record_job(
                     source=source,
                     destination=destination,
                     counts=counts,
-                    # Every handoff item is an input, not just a history sample.
-                    items=(list(items or ()) if type == "select_handoff" or app == "raw"
-                           else trim_items(items or ())),
+                    # Keep CSV and retries lossless. Limit the display, not the history.
+                    items=items,
                     context=context,
                     folders=folders,
                 )

@@ -1,5 +1,15 @@
 # NDEX Patch Notes
 
+## 0.9.10 Beta
+
+- Experimental NVIDIA CUDA inference for RAW AI denoise. The bundled Bayer model runs offline. Adjust tile size to available VRAM and fall back to CPU in Auto mode.
+- Open **Job Results** in Launcher to recover interrupted RAW batches. Retry the latest job and locate missing folders if a drive has moved. Check filenames before continuing. Frame receives all available PNGs from that batch, including earlier successes.
+- **Save CSV** includes every item reported by new jobs. The on-screen list shows up to 500 successful entries per status. Older sampled reports retain their original limits.
+- Use Frame’s **Project** menu to save or open a `.ndexframe` file with source paths, photo layouts, framing and output settings. Keep the photos separately. Direct launch and **Continue** for the same session use the autosave. **Start Fresh** opens an empty workspace.
+- Press **B** in Image Manager to compare bursts from the visible list. Shots must have capture times, the same folder and camera model, and gaps of at most one second. Press **C** for a manual comparison.
+- Press **Shift+Y** in RAW to cycle before, after and split views. Double-click to center the divider. Sync exposure independently of tones, and crop independently of straightening.
+- Use Launcher **Settings → Backup and updates** to check GitHub on demand or transfer language, performance and RAW/Frame presets in JSON. Existing presets are kept. Install optional languages first. Photos, per-photo edits, cache paths and job history are excluded.
+
 ## 0.9.9 Beta
 
 - Back up DNG files and send only copied or verified identical RAWs from Auto Selector to the editor.

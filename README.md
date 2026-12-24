@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-**0.9.9 Beta · development build**
+**0.9.10 Beta · development build**
 
 Desktop tools for Windows and Linux: backup → select → extract masters → develop RAW → frame & export.
 
@@ -14,17 +14,20 @@ This is a **public beta**, not a 1.0 product. EXEs are unsigned, so Windows Smar
 
 - Build targets include a Windows installer, portable ZIP and experimental Linux x86-64 archive. [Published releases](https://github.com/electroaria7/NDEX/releases)
 - GitHub tags `v1.0.0` and `v1.0.1` were this same beta line with a premature stable number. Historical downloads, including `v0.9.6`, remain available separately.
-- If `NDEX_Setup_1.0.1.exe` is already installed, uninstall it before installing `0.9.9`. Windows treats `0.9.9` as older than `1.0.1`.
+- If `NDEX_Setup_1.0.1.exe` is already installed, uninstall it before installing `0.9.10`. Windows treats `0.9.10` as older than `1.0.1`.
 - Changelog: [PATCH_NOTES.md](PATCH_NOTES.md).
 
 ## Quick start
 
-**What's new in 0.9.9**
+**What's new in 0.9.10**
 
-- One backs up DNG files. In Image Manager select two photos and press **C** for linked zoom and pan. Keep the left image fixed while moving through candidates. Pick or rate either image.
-- Use **Job Results** in Launcher to resume a cancelled RAW batch or retry failed files from the most recent run. Save a CSV of the recorded rows and totals. Some apps retain only the first 500 successful items per status for large jobs.
-- In RAW use **Edits** to back up local edits and camera profiles to ZIP or restore missing entries. Keep separate backups of originals and XMP.
-- Progress and remaining time are estimates based on completed files. Disk space estimates depend on output format and image content.
+- Experimental NVIDIA CUDA for RAW AI denoising on Windows and Linux. Launcher settings show the detected NVIDIA device and VRAM. Auto tries CUDA when available, otherwise Intel GPU, then retries on CPU if the GPU fails. Explicit selections never switch devices. Requires compute capability 6.0+ and a driver that can load PTX 8.2 generated with CUDA 12.2.
+- Open **Job Results** in Launcher to recover interrupted RAW batches. Retry the latest job and locate missing folders if a drive has moved. Check filenames before continuing. Frame receives all available PNGs from that batch, including earlier successes.
+- **Save CSV** includes every item reported by new jobs. The on-screen list shows up to 500 successful entries per status. Older sampled reports retain their original limits.
+- Use Frame’s **Project** menu to save or open a `.ndexframe` file with source paths, photo layouts, framing and output settings. Keep the photos separately. Direct launch and **Continue** for the same session use the autosave. **Start Fresh** opens an empty workspace.
+- Press **B** in Image Manager to compare bursts from the visible list. Shots must have capture times, the same folder and camera model, and gaps of at most one second. Press **C** for a manual comparison.
+- Press **Shift+Y** in RAW to cycle before, after and split views. Double-click to center the divider. Sync exposure independently of tones, and crop independently of straightening.
+- Use Launcher **Settings → Backup and updates** to check GitHub on demand or transfer language, performance and RAW/Frame presets in JSON. Existing presets are kept. Install optional languages first. Photos, per-photo edits, cache paths and job history are excluded.
 
 **Language and performance**
 
@@ -38,12 +41,12 @@ Cancellation takes effect after the current file's copy, verification, or render
 
 **Windows package (recommended)**
 
-1. Locate the Windows portable package `NDEX_v0.9.9.zip`.
+1. Locate the Windows portable package `NDEX_v0.9.10.zip`.
 2. Unzip the folder. Keep `Apps\` together.
 3. Double-click `NDEX_Launcher.exe`.
 4. Use the five cards: **1. Backup** → **2. Select & Rate** → **3. Extract** → **4. Develop RAW** → **5. Frame & Export**.
 
-**Installed (`NDEX_Setup_0.9.9.exe`)**
+**Installed (`NDEX_Setup_0.9.10.exe`)**
 
 1. Run the installer. The verified default path on 64-bit Windows is `C:\Program Files (x86)\NDEX`; you can choose another folder during setup.
 2. Open **NDEX Launcher** from the Start menu or the desktop icon.
@@ -56,8 +59,8 @@ For 64-bit x86 distributions with glibc 2.35 or newer, such as Ubuntu 22.04 and 
 1. Download and unpack the archive, then start the Launcher:
 
    ```bash
-   tar xzf NDEX_v0.9.9-linux-x86_64.tar.gz
-   ./NDEX_v0.9.9-linux-x86_64/NDEX_Launcher
+   tar xzf NDEX_v0.9.10-linux-x86_64.tar.gz
+   ./NDEX_v0.9.10-linux-x86_64/NDEX_Launcher
    ```
 
 2. Keep the folder together: the apps share `_internal`.
@@ -135,7 +138,7 @@ Shared settings `frame` section: `%LOCALAPPDATA%\NDEX\config\settings.json`
 ## Package layout
 
 ```
-NDEX_v0.9.9\                  also installed as C:\Program Files\NDEX\
+NDEX_v0.9.10\                  also installed as C:\Program Files\NDEX\
   NDEX_Launcher.exe           start here
   SHA256SUMS.txt
   Apps\
@@ -168,7 +171,7 @@ powershell -ExecutionPolicy Bypass -File .\build_all.ps1
 powershell -ExecutionPolicy Bypass -File .\build_all.ps1 -Installer
 ```
 
-Output: `release\NDEX_v0.9.9\` (portable package) and `release\NDEX_Setup_0.9.9.exe`.
+Output: `release\NDEX_v0.9.10\` (portable package) and `release\NDEX_Setup_0.9.10.exe`.
 
 The Linux package is built in the container from `build/linux/Dockerfile`; CI does the same on every pull request.
 

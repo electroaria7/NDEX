@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from ndex_common.i18n import _
-from ndex_common import performance
+from ndex_common import nvidia, performance
 
 # Six 3x3 convolutions and a five-sample local mean require eight packed
 # pixels of context. Only the centres of the tiles are written to the mosaic.
@@ -109,13 +109,22 @@ def _estimate(mosaic, black, white, iso):
 
 
 def _mean5(tile):
+    size = tile.shape[-1] - 4
     # The outer two rows are discarded with the tile halo.
-    a = sum(tile[:, :, i:i+_SIZE] for i in range(5))
-    return sum(a[:, i:i+_SIZE] for i in range(5)) * .04
+    a = sum(tile[:, :, i:i+size] for i in range(5))
+    return sum(a[:, i:i+size] for i in range(5)) * .04
 
 
 def _filter(mosaic, black, white, gain, device, progress):
-    model = _compile(device)
+    if device == "CUDA":
+        from ndex_raw.cuda import compiled
+        with compiled() as model:
+            return _tiles(mosaic, black, white, gain, device, progress, model, model.size)
+    return _tiles(mosaic, black, white, gain, device, progress, _compile(device), _SIZE)
+
+
+def _tiles(mosaic, black, white, gain, device, progress, model, size):
+    step = size - 2 * _HALO
     h, w = mosaic.shape
     rows, cols = (h+1)//2, (w+1)//2
     # Keep phases in their physical order, including for shifted Bayer crops.
@@ -124,12 +133,12 @@ def _filter(mosaic, black, white, gain, device, progress):
     output = np.empty_like(packed)
     grid = output.reshape(rows, 2, cols, 2)
     floor = .004 * (white - float(black.mean()))
-    count = ((rows + _STEP-1)//_STEP) * ((cols + _STEP-1)//_STEP)
+    count = ((rows + step-1)//step) * ((cols + step-1)//step)
     completed = 0
-    indices = np.arange(-_HALO - 2, _SIZE - _HALO + 2)
-    for y in range(0, rows, _STEP):
+    indices = np.arange(-_HALO - 2, size - _HALO + 2)
+    for y in range(0, rows, step):
         iy = (indices + y).clip(0, rows - 1)
-        for x in range(0, cols, _STEP):
+        for x in range(0, cols, step):
             if progress:
                 progress(completed, count, device)
             ix = (indices + x).clip(0, cols - 1)
@@ -146,7 +155,7 @@ def _filter(mosaic, black, white, gain, device, progress):
             weight = np.clip((9 - np.abs(high)) / 4, 0, 1)
             delta = np.clip(prediction, -3.5, 3.5) * sigma * weight
             values = np.where(center >= white, center, np.clip(center - delta, 0, white))
-            dy, dx = min(_STEP, rows-y), min(_STEP, cols-x)
+            dy, dx = min(step, rows-y), min(step, cols-x)
             body = values[:, _HALO:_HALO+dy, _HALO:_HALO+dx]
             grid[y:y+dy, :, x:x+dx, :] = np.rint(body).reshape(2, 2, dy, dx).transpose(2, 0, 3, 1)
             completed += 1
@@ -166,16 +175,24 @@ def apply(raw, iso, progress=None, *, device=None):
     gain, amount = _estimate(mosaic, black, white, iso)
     if not gain:
         return 0, ""
-    if device is None and performance.current.device != "auto":
+    if device is None:
         device = performance.current.device
-    for target in ((device,) if device else ("GPU", "CPU")):
+    if device == "auto":
+        device = None
+    if device:
+        targets = (device,)
+    else:
+        targets = ("CUDA", "CPU") if nvidia.best_device() else ("GPU", "CPU")
+    for target in targets:
         try:
             result = _filter(mosaic, black, white, gain, target, progress)
         except CancelledError:
             raise
-        except (ImportError, OSError, RuntimeError, ValueError) as exc:
-            if target == "GPU" and not device:
+        except (ImportError, OSError, RuntimeError, ValueError, MemoryError) as exc:
+            if target in ("GPU", "CUDA") and not device:
                 continue
+            if target == "CUDA":
+                raise RuntimeError(_("NVIDIA CUDA unavailable. Check the driver and available VRAM or choose Auto.")) from exc
             if target == "GPU":
                 raise RuntimeError(_("GPU unavailable. Choose Auto or CPU in Launcher settings.")) from exc
             raise RuntimeError(_("AI denoise failed. Check the model and OpenVINO installation.")) from exc

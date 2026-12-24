@@ -9,6 +9,10 @@ from ndex_common.settings import data_dir
 from ndex_raw import engine, recipes
 
 GROUPS = {
+    "exposure": ("exposure",),
+    "tone": ("contrast", "highlights", "shadows", "whites", "blacks"),
+    "crop": ("crop",),
+    "angle": ("angle",),
     "light": ("exposure", "contrast", "highlights", "shadows", "whites", "blacks"),
     "color": ("warmth", "tint", "saturation"),
     "grading": ("curve", "hsl"),

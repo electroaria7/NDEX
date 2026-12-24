@@ -567,6 +567,7 @@ class ImageManagerApp(tk.Tk):
 
         selection_menu = tk.Menu(menu_bar, tearoff=0)
         selection_menu.add_command(label=_("Select All Visible"), accelerator="Ctrl+A", command=self.select_all_visible)
+        selection_menu.add_command(label=_("Compare bursts…"), accelerator="B", command=self.compare_bursts)
         selection_menu.add_command(label=_("Compare photos"), accelerator="C", command=self.open_compare)
         selection_menu.add_command(label=_("Full Screen Preview"), accelerator="F", command=self.open_fullscreen_viewer)
         menu_bar.add_cascade(label=_("Selection"), menu=selection_menu)
@@ -992,6 +993,8 @@ class ImageManagerApp(tk.Tk):
         self.bind("<Left>", lambda event: self._on_arrow(event, -1))
         for letter in ("g", "G"):
             self.bind(f"<{letter}>", lambda event: self._on_photo_shortcut(event, self.toggle_view_mode))
+        for key in ("<b>", "<B>"):
+            self.bind(key, lambda event: self._on_photo_shortcut(event, self.compare_bursts))
         for key in ("<c>", "<C>"):
             self.bind(key, lambda event: self._on_photo_shortcut(event, self.open_compare))
         self.bind("<f>", lambda event: self._on_photo_shortcut(event, self.open_fullscreen_viewer))
@@ -2446,6 +2449,55 @@ class ImageManagerApp(tk.Tk):
             # Never clip the list columns; the preview gives way instead.
             left_width = max(left_width, min(self._list_needed_width(), int(width * 0.72)))
         self.paned.sashpos(0, max(220, left_width))
+
+    def compare_bursts(self):
+        from ..core.models import burst_groups
+        from .compare import Comparison
+
+        if self._active_job:
+            return
+        groups = burst_groups(self.records)
+        if not groups:
+            messagebox.showinfo(NDEX_IMAGE_MANAGER_TITLE, _("No bursts found within one second of each other."),
+                                parent=self)
+            return
+        dialog = tk.Toplevel(self)
+        dialog.title(_("Compare bursts…"))
+        dialog.transient(self)
+        body = ttk.Frame(dialog, padding=14)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text=_("Same folder and camera · up to 1 s between shots")).pack(anchor="w", pady=6)
+        view = ttk.Treeview(body, columns=("time", "start", "count"), show="headings", selectmode="browse")
+        for key, label, width in (("time", _("Capture time"), 154), ("start", _("First photo"), 230),
+                                  ("count", _("Shots"), 68)):
+            view.heading(key, text=label)
+            view.column(key, width=width)
+        scroll = ttk.Scrollbar(body, command=view.yview)
+        scroll.pack(side="right", fill="y")
+        view.configure(yscrollcommand=scroll.set)
+        view.pack(fill="both", expand=True)
+        selected = "0"
+        for i, group in enumerate(groups):
+            view.insert("", "end", iid=str(i), values=(group[0].capture_datetime.strftime("%Y-%m-%d %H:%M:%S"),
+                                                       group[0].file_path.name, len(group)))
+            if self.current_record and any(r.pair_group_id == self.current_record.pair_group_id for r in group):
+                selected = str(i)
+        view.selection_set(selected)
+        view.see(selected)
+
+        def compare(event=None):
+            if not view.selection():
+                return
+            rows = groups[int(view.selection()[0])]
+            dialog.destroy()
+            Comparison(self, rows[0], rows[1:], 0)
+
+        ttk.Button(body, text=_("Compare photos"), command=compare).pack(anchor="e", pady=(10, 0))
+        view.bind("<Double-1>", compare)
+        view.bind("<Return>", compare)
+        dialog.bind("<Escape>", lambda event: dialog.destroy())
+        dialog.grab_set()
+        view.focus_set()
 
     def open_compare(self):
         from .compare import Comparison
