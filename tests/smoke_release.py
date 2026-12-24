@@ -1,4 +1,4 @@
-"""Run the assembled Windows EXEs against disposable photos and app data.
+"""Run the assembled Windows or Linux programs against disposable photos and app data.
 
 Usage: python tests/smoke_release.py RELEASE_FOLDER EVIDENCE_FOLDER
 The evidence folder must not exist. No installed app data is used or changed.
@@ -17,13 +17,11 @@ import sys
 
 from PIL import Image, ImageCms
 
-EXECUTABLES = (
-    "NDEX_Launcher.exe",
-    "Apps/NDEX_One.exe",
-    "Apps/NDEX_Image_Manager.exe",
-    "Apps/NDEX_Auto_Selector.exe",
-    "Apps/NDEX_Frame.exe",
-)
+WINDOWS = os.name == "nt"
+# The Linux package keeps every program next to the shared _internal folder.
+APPS, SUFFIX = ("Apps/", ".exe") if WINDOWS else ("", "")
+EXECUTABLES = (f"NDEX_Launcher{SUFFIX}", *(f"{APPS}NDEX_{name}{SUFFIX}" for name in
+               ("One", "Image_Manager", "Auto_Selector", "RAW", "Frame")))
 
 
 def packaged_version(path):
@@ -75,12 +73,15 @@ def main():
     (work / "packaged_versions.json").write_text(json.dumps(versions, indent=2), encoding="utf-8")
 
     def run(step, exe, *args):
-        startup = subprocess.STARTUPINFO()
-        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startup.wShowWindow = 0
-        command = [str(release / "Apps" / exe), *(str(arg) for arg in args)]
+        options = {}
+        if WINDOWS:
+            startup = subprocess.STARTUPINFO()
+            startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startup.wShowWindow = 0
+            options["startupinfo"] = startup
+        command = [str(release / f"{APPS}{exe}{SUFFIX}"), *(str(arg) for arg in args)]
         result = subprocess.run(command, env=env, cwd=work, capture_output=True,
-                                timeout=180, startupinfo=startup)
+                                timeout=180, **options)
         (work / f"{step}.stdout.txt").write_bytes(result.stdout)
         (work / f"{step}.stderr.txt").write_bytes(result.stderr)
         if result.returncode:
@@ -90,7 +91,7 @@ def main():
         return result
 
     checked_files = set()
-    for line in (release / "SHA256SUMS.txt").read_text().splitlines():
+    for line in (release / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
         expected, relative = line.split("  ", 1)
         assert digest(release / relative) == expected, relative
         checked_files.add(relative.replace("\\", "/"))
@@ -115,7 +116,7 @@ def main():
         masters.append(master)
     original = {path.name: digest(path) for path in source.iterdir()}
 
-    run("01-backup", "NDEX_One.exe", "--source", source, "--destination", backup,
+    run("01-backup", "NDEX_One", "--source", source, "--destination", backup,
         "--backup", "--type", "jpg", "--type", "cr3", "--verify-mode", "sha256")
     for name, expected in original.items():
         matches = list(backup.rglob(name))
@@ -127,7 +128,7 @@ def main():
         assert (backup / "2024" / "05" / "0506" / "jpg" / photo.name).is_file(), \
             f"Unicode source capture date was not preserved: {photo.name}"
 
-    run("02-scan", "NDEX_Image_Manager.exe", "--source", backup, "--scan")
+    run("02-scan", "NDEX_Image_Manager", "--source", backup, "--scan")
     catalog = backup / ".dsb_cache" / "catalog.sqlite"
     import sqlite3
     with sqlite3.connect(catalog) as connection:
@@ -140,7 +141,7 @@ def main():
     existing = {path.name: digest(path) for path in raw.iterdir()}
     selector_args = ("--raw-source", backup, "--selected-jpg", selected,
                      "--work-folder", raw, "--copy", "--write-xmp", "--duplicate-policy", "rename")
-    run("03-selector-first", "NDEX_Auto_Selector.exe", *selector_args)
+    run("03-selector-first", "NDEX_Auto_Selector", *selector_args)
     for master in masters:
         assert digest(raw / master.name) == original[master.name]
         sidecar = raw / f"{master.stem}.xmp"
@@ -152,7 +153,7 @@ def main():
     assert report["counts"]["copied"] == len(masters)
     assert {name: digest(raw / name) for name in existing} == existing
     first_export = {path.name: digest(path) for path in raw.iterdir()}
-    run("04-selector-repeat", "NDEX_Auto_Selector.exe", *selector_args,
+    run("04-selector-repeat", "NDEX_Auto_Selector", *selector_args,
         "--xmp-rating", "1", "--xmp-label", "Must not replace existing edits")
     assert {path.name: digest(path) for path in raw.iterdir()} == first_export, \
         "Selector rerun duplicated RAW files or changed existing RAW/XMP bytes"
@@ -161,7 +162,7 @@ def main():
     assert repeated["counts"]["skipped"] == len(masters)
     assert repeated["counts"]["failed"] == 0
 
-    result = run("05-frame-export", "NDEX_Frame.exe", "--smoke-export", photos[-1], output)
+    result = run("05-frame-export", "NDEX_Frame", "--smoke-export", photos[-1], output)
     payload = next(json.loads(line) for line in result.stdout.decode("utf-8").splitlines()
                    if line.strip().startswith("{"))
     assert payload["exported"] == 1 and payload["failed"] == 0
