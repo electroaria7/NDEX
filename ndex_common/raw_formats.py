@@ -45,7 +45,7 @@ RAW_FORMATS: dict[str, RawFormat] = dict(
 RAW_EXTENSIONS: frozenset[str] = frozenset(RAW_FORMATS)
 
 # Brands that have their own checkbox in NDEX One, in display order.
-BRAND_ORDER = ("canon", "sony", "nikon")
+BRAND_ORDER = ("canon", "sony", "nikon", "adobe")
 
 
 def is_raw_path(path: Path | str) -> bool:

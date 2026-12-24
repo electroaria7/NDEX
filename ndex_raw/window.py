@@ -134,6 +134,7 @@ class Window(QMainWindow):
         self.setStyleSheet(STYLE)
         self.paths = []
         self.index = -1
+        self.raw_handoff = None
         self.original = self.small = self.quick = self.recipe = None
         self.neural = None
         self.cancel_ai = Event()
@@ -179,6 +180,12 @@ class Window(QMainWindow):
         self.open_folder = _button(_("Open RAW folder"), self.choose_folder)
         bar.addWidget(self.open_files)
         bar.addWidget(self.open_folder)
+        self.archive_menu = QPushButton(_("Edits"))
+        menu = QMenu(self.archive_menu)
+        menu.addAction(_("Back up edits and profiles…"), lambda: self.archive_dialog(False))
+        menu.addAction(_("Restore missing edits…"), lambda: self.archive_dialog(True))
+        self.archive_menu.setMenu(menu)
+        bar.addWidget(self.archive_menu)
         bar.addStretch()
         self.batch_button = _button(_("Batch export"), self.batch_dialog)
         bar.addWidget(self.batch_button)
@@ -504,7 +511,7 @@ class Window(QMainWindow):
         busy = self.task and self.task[0] != "preview"
         self.cancel_button.setVisible(bool(self.task and self.task[0] in ("ai", "batch", "sync")))
         available = self.original is not None and not busy and not self.closing
-        for control in (self.open_files, self.open_folder, self.files, self.strip, self.rating):
+        for control in (self.open_files, self.open_folder, self.archive_menu, self.files, self.strip, self.rating):
             control.setEnabled(not busy and not self.closing)
         self.prev.setEnabled(self.files.isEnabled() and self.index > 0)
         self.next.setEnabled(self.files.isEnabled() and self.index + 1 < len(self.paths))
@@ -815,7 +822,7 @@ class Window(QMainWindow):
         if self.open_files.isEnabled():
             self.open_paths([Path(url.toLocalFile()) for url in event.mimeData().urls() if url.isLocalFile()])
 
-    def open_paths(self, paths):
+    def open_paths(self, paths, handoff=None):
         try:
             sources = batch.sources(paths)
         except OSError as exc:
@@ -827,6 +834,7 @@ class Window(QMainWindow):
         self.persist()
         if self.edit != self.saved:
             return
+        self.raw_handoff = handoff
         self.paths = list(sources)
         self.rating.setCurrentIndex(0)
         self.strip.populate(self.paths)
@@ -905,6 +913,26 @@ class Window(QMainWindow):
     def revert_sync(self):
         self.start_job("revert", sync.undo, self.sync_history[-1])
 
+    def archive_dialog(self, restore):
+        from ndex_raw import archive
+
+        self.persist()
+        if self.edit != self.saved:
+            return
+        if restore:
+            name, _filter = QFileDialog.getOpenFileName(self, _("Restore missing edits…"), "", "ZIP (*.zip)")
+            if name and QMessageBox.question(self, "NDEX RAW", _(
+                    "Restore missing edits and profiles? Existing edits will be kept. Reopen photos to refresh."
+            )) != QMessageBox.Yes:
+                return
+        else:
+            name, _filter = QFileDialog.getSaveFileName(self, _("Back up edits and profiles…"),
+                                                         "NDEX-RAW.zip", "ZIP (*.zip)",
+                                                         options=QFileDialog.DontConfirmOverwrite)
+        if name:
+            self.status.setText(_("Processing…"))
+            self._submit("archive", archive.restore if restore else archive.backup, Path(name))
+
     def batch_dialog(self):
         paths = self.strip.selected_paths()
         dialog = dialogs.BatchDialog(self, len(paths), len(self.paths))
@@ -918,16 +946,22 @@ class Window(QMainWindow):
             options = batch.Options(self.out_dir, "jpg" if fmt == "jpg" else "png",
                                     dialog.quality.value(), dialog.edge.value(), fmt == "frame")
             targets = paths if dialog.scope.currentData() == "selected" else self.paths
-            self.start_job("batch", batch.run, targets, options, self.cancel_ai, self.job_update)
+            from ndex_raw.recovery import confirm_export
+
+            if confirm_export(self, targets, options):
+                self.start_job("batch", batch.run, targets, options, self.cancel_ai, self.job_update)
 
     def job_update(self, index, total, name):
-        self.job_progress = f"{index} / {total}   ·   {name}"
+        self.job_progress = f"{index} / {total}{self.job_clock.suffix(index - 1, total)}   ·   {name}"
 
     def start_job(self, kind, fn, *args):
         self.persist()
         if self.edit != self.saved:
             return
         self.cancel_ai.clear()
+        from ndex_common.progress import Progress
+
+        self.job_clock = Progress()
         self.job_progress = _("Processing…")
         if kind == "batch":
             # Release current sensor, AI and preview caches before decoding the next file.
@@ -1049,6 +1083,9 @@ class Window(QMainWindow):
                 self._ai_ready(result)
             elif kind in ("batch", "sync", "revert"):
                 self.job_finished(kind, result)
+            elif kind == "archive":
+                self.status.setText(_("Processed {count} edits · skipped {skipped}").format(
+                    count=result[0], skipped=result[1]))
             elif kind == "sample":
                 self.commit(replace(self.edit, warmth=result[0], tint=result[1]))
             elif kind == "match":
@@ -1083,7 +1120,7 @@ class Window(QMainWindow):
                 self.canvas.update()
             self.status.setText(_("AI denoise canceled.") if isinstance(exc, CancelledError) else str(exc))
             if not self.closing and not isinstance(exc, CancelledError):
-                QMessageBox.warning(self, "NDEX RAW", f"{self.paths[self.index].name}\n{exc}")
+                QMessageBox.warning(self, "NDEX RAW", str(exc) if kind == "archive" else f"{self.paths[self.index].name}\n{exc}")
         if kind in ("frame", "export", "match") and not self.closing and self.task is None:
             self.request_preview()
         if self.closing:
@@ -1121,7 +1158,8 @@ class Window(QMainWindow):
             else:
                 self.request_preview()
         try:
-            session.remember("raw", folders={"source": str(self.paths[self.index].parent)})
+            session.remember("raw", folders={"source": str(self.paths[self.index].parent)},
+                             context={"raw_handoff": str(self.raw_handoff or "")})
         except OSError:
             pass
 

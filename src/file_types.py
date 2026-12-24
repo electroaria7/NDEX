@@ -27,7 +27,7 @@ def _build_raw_brands() -> dict[str, dict]:
                 "ext": fmt.type_key.upper(),
                 "extensions": {extension},
             }
-        brands[brand_key] = {"label": label, "types": types}
+        brands[brand_key] = {"label": "DNG" if brand_key == "adobe" else label, "types": types}
     return brands
 
 
@@ -70,6 +70,8 @@ def get_file_type_label(file_type: str) -> str:
     definition = get_file_type_definitions().get(file_type)
     if definition is None:
         return file_type.upper()
+    if file_type == "dng":
+        return "DNG (.DNG)"
     if "brand" in definition:
         return _("{brand} RAW (.{ext})").format(brand=definition["brand"], ext=definition["ext"])
     return definition["label"]

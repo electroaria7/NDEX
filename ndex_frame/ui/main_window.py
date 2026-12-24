@@ -1212,6 +1212,9 @@ class MainWindow(QMainWindow):
         selected = list(sources) if sources is not None else list(self.controller.state.sources)
         plan_export(self._export_request(selected, collision_policy))
         self.last_export_result = None
+        from ndex_common.progress import Progress
+
+        self.export_clock = Progress()
         self._export_total = len(selected)
         self.export_progress_bar.setRange(0, max(1, len(selected)))
         self.export_progress_bar.setValue(0)
@@ -1236,10 +1239,15 @@ class MainWindow(QMainWindow):
             self._block_error(_("Can't start the export"), describe_error(error, folder=directory))
             return
         counts = summarize_preflight(snapshot)
+        from ndex_common.preflight import space_summary
+
+        estimate = sum(item.render_plan.canvas_width * item.render_plan.canvas_height * 3
+                       for item in snapshot.items if item.action != "error")
+        space, _low = space_summary(snapshot.output_dir, estimate)
         info = describe_preflight(
             snapshot,
             rename_snapshot=rename_snapshot if counts.conflicted else None,
-            notes=colour_notes(chosen),
+            notes=(*colour_notes(chosen), space),
         )
         dialog = ExportPreflightDialog(
             counts, has_conflicts=counts.conflicted > 0, parent=self, info=info
@@ -1289,6 +1297,9 @@ class MainWindow(QMainWindow):
         self.export_progress_bar.setToolTip(name)
         self.export_progress_bar.show()
         text = _("Exporting {index} of {total}").format(index=index, total=total)
+        if hasattr(self, "export_clock"):
+            done = index - 1 if getattr(progress, "state", "") == "started" else index
+            text += self.export_clock.suffix(done, total)
         self.export_progress_label.setText(f"{text} — {name}" if name else text)
         self.export_progress_label.setToolTip(self.export_progress_label.text())
         self.export_progress_label.show()

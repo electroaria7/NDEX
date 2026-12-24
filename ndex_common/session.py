@@ -175,6 +175,10 @@ def usable_handoff(document: dict[str, Any]) -> str:
 
 def usable(document: dict[str, Any]) -> bool:
     """True when Continue can reopen last work (folder or Frame handoff file)."""
+    if document.get("app") == "raw" and document.get("context", {}).get("raw_handoff"):
+        from ndex_common.manifest import raw_handoff
+
+        return bool(raw_handoff(Path(document["context"]["raw_handoff"])))
     if document.get("app") == "frame" and usable_handoff(document):
         return True
     return any(Path(path).is_dir() for path in document.get("folders", {}).values() if path)
@@ -204,6 +208,8 @@ def launch_args(document: dict[str, Any]) -> list[str]:
         _add_existing_dir(args, "--source", folders.get("source"))
         _add_existing_dir(args, "--destination", folders.get("destination"))
         return args
+    if app == "raw" and document.get("context", {}).get("raw_handoff"):
+        return ["--open", "--handoff", document["context"]["raw_handoff"]]
     if app in ("image_manager", "raw"):
         _add_existing_dir(args, "--source", folders.get("source"))
         return args

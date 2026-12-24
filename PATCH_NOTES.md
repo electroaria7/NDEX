@@ -1,5 +1,13 @@
 # NDEX Patch Notes
 
+## 0.9.9 Beta
+
+- Back up DNG files and send only copied or verified identical RAWs from Auto Selector to the editor.
+- Compare photos in Image Manager with linked pan and zoom, independent picks and ratings, and a fixed reference.
+- Resume cancelled RAW batches from Launcher Job Results, retry failed items and export recorded results as CSV.
+- Back up RAW edits and equipment profiles to a ZIP and restore missing entries without replacing existing edits.
+- Check available space and name collisions before batch export. Progress estimates use completed files.
+
 ## 0.9.8 Beta — 2026-12-24
 
 - All six apps now ship complete Korean message catalogs, including count-dependent messages. Launcher switches languages immediately and restores the previous choice when a save fails. Restart other running apps to pick up changes.

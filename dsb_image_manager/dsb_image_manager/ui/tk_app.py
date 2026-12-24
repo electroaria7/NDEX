@@ -567,6 +567,7 @@ class ImageManagerApp(tk.Tk):
 
         selection_menu = tk.Menu(menu_bar, tearoff=0)
         selection_menu.add_command(label=_("Select All Visible"), accelerator="Ctrl+A", command=self.select_all_visible)
+        selection_menu.add_command(label=_("Compare photos"), accelerator="C", command=self.open_compare)
         selection_menu.add_command(label=_("Full Screen Preview"), accelerator="F", command=self.open_fullscreen_viewer)
         menu_bar.add_cascade(label=_("Selection"), menu=selection_menu)
 
@@ -991,6 +992,8 @@ class ImageManagerApp(tk.Tk):
         self.bind("<Left>", lambda event: self._on_arrow(event, -1))
         for letter in ("g", "G"):
             self.bind(f"<{letter}>", lambda event: self._on_photo_shortcut(event, self.toggle_view_mode))
+        for key in ("<c>", "<C>"):
+            self.bind(key, lambda event: self._on_photo_shortcut(event, self.open_compare))
         self.bind("<f>", lambda event: self._on_photo_shortcut(event, self.open_fullscreen_viewer))
         self.bind("<F>", lambda event: self._on_photo_shortcut(event, self.open_fullscreen_viewer))
         self.bind("<Control-a>", lambda event: self._on_photo_shortcut(event, self.select_all_visible))
@@ -1304,6 +1307,9 @@ class ImageManagerApp(tk.Tk):
         self._update_culling_actions()
 
     def _start_worker(self, kind: str, work) -> None:
+        from ndex_common.progress import Progress
+
+        self.job_clock = Progress()
         self._active_job = kind
         self._cancel_event = threading.Event()
         self._scan_generation += 1
@@ -1399,7 +1405,8 @@ class ImageManagerApp(tk.Tk):
                 self.work_progress.stop()
                 self.work_progress.configure(mode="determinate", maximum=max(total, 1), value=index)
             if not self._cancel_event.is_set():
-                self.status.set(progress_text(self._active_job or "scan", index, total, name))
+                self.status.set(progress_text(self._active_job or "scan", index, total, name)
+                                + self.job_clock.suffix(index, total))
         elif kind == "work_done":
             _kind, _generation, task, result, error, cancelled = event
             # A completion is queued only after file I/O and report saving.
@@ -2060,7 +2067,12 @@ class ImageManagerApp(tk.Tk):
         destination = filedialog.askdirectory(title=_("Choose NDEX backup destination"))
         if not destination:
             return
-        if not messagebox.askyesno(_("Backup Picked"), backup_confirm_text(shots, destination)):
+        from ndex_common.preflight import space_summary
+
+        total = sum(row.size_bytes or 0 for row in shot_files(shots))
+        space, low = space_summary(Path(destination), total)
+        if not messagebox.askyesno(_("Backup Picked"), backup_confirm_text(shots, destination) + "\n" + space,
+                                   default="no" if low else "yes"):
             return
         # Every file of a picked shot (RAW and JPG) goes into the backup.
         self._start_operation("backup", shot_files(shots), Path(destination))
@@ -2434,6 +2446,22 @@ class ImageManagerApp(tk.Tk):
             # Never clip the list columns; the preview gives way instead.
             left_width = max(left_width, min(self._list_needed_width(), int(width * 0.72)))
         self.paned.sashpos(0, max(220, left_width))
+
+    def open_compare(self):
+        from .compare import Comparison
+
+        if self._active_job or not self.current_record:
+            return
+        rows = self.selected_records()
+        reference = rows[0]
+        candidates = [row for row in self.records if row.id != reference.id]
+        if not candidates:
+            messagebox.showinfo(NDEX_IMAGE_MANAGER_TITLE, _("Open at least two photos to compare."), parent=self)
+            return
+        next_id = rows[1].id if len(rows) > 1 else None
+        index = next((i for i, row in enumerate(candidates) if row.id == next_id),
+                     next((i for i, row in enumerate(self.records) if row.id == reference.id), 0))
+        Comparison(self, reference, candidates, index)
 
     def open_fullscreen_viewer(self) -> None:
         record = self.current_record

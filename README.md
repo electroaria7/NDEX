@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-**0.9.8 Beta · development build**
+**0.9.9 Beta · development build**
 
 Desktop tools for Windows and Linux: backup → select → extract masters → develop RAW → frame & export.
 
@@ -14,12 +14,19 @@ This is a **public beta**, not a 1.0 product. EXEs are unsigned, so Windows Smar
 
 - Build targets include a Windows installer, portable ZIP and experimental Linux x86-64 archive. [Published releases](https://github.com/electroaria7/NDEX/releases)
 - GitHub tags `v1.0.0` and `v1.0.1` were this same beta line with a premature stable number. Historical downloads, including `v0.9.6`, remain available separately.
-- If `NDEX_Setup_1.0.1.exe` is already installed, uninstall it before installing `0.9.8`. Windows treats `0.9.8` as older than `1.0.1`.
+- If `NDEX_Setup_1.0.1.exe` is already installed, uninstall it before installing `0.9.9`. Windows treats `0.9.9` as older than `1.0.1`.
 - Changelog: [PATCH_NOTES.md](PATCH_NOTES.md).
 
 ## Quick start
 
-**What's new in 0.9.8**
+**What's new in 0.9.9**
+
+- One backs up DNG files. In Image Manager select two photos and press **C** for linked zoom and pan. Keep the left image fixed while moving through candidates. Pick or rate either image.
+- Use **Job Results** in Launcher to resume a cancelled RAW batch or retry failed files from the most recent run. Save a CSV of the recorded rows and totals. Some apps retain only the first 500 successful items per status for large jobs.
+- In RAW use **Edits** to back up local edits and camera profiles to ZIP or restore missing entries. Keep separate backups of originals and XMP.
+- Progress and remaining time are estimates based on completed files. Disk space estimates depend on output format and image content.
+
+**Language and performance**
 
 - Open **Settings** in Launcher to choose English or Korean. Launcher updates immediately. Restart other apps after saving changes.
 - **Auto** selects Power saving, Balanced or High performance based on CPU and RAM. Override RAW detail and CPU inference threads, AI device and preview dimensions for RAW and Frame. Automatic AI processing falls back to CPU if the GPU is unavailable.
@@ -31,12 +38,12 @@ Cancellation takes effect after the current file's copy, verification, or render
 
 **Windows package (recommended)**
 
-1. Locate the Windows portable package `NDEX_v0.9.8.zip`.
+1. Locate the Windows portable package `NDEX_v0.9.9.zip`.
 2. Unzip the folder. Keep `Apps\` together.
 3. Double-click `NDEX_Launcher.exe`.
 4. Use the five cards: **1. Backup** → **2. Select & Rate** → **3. Extract** → **4. Develop RAW** → **5. Frame & Export**.
 
-**Installed (`NDEX_Setup_0.9.8.exe`)**
+**Installed (`NDEX_Setup_0.9.9.exe`)**
 
 1. Run the installer. The verified default path on 64-bit Windows is `C:\Program Files (x86)\NDEX`; you can choose another folder during setup.
 2. Open **NDEX Launcher** from the Start menu or the desktop icon.
@@ -49,8 +56,8 @@ For 64-bit x86 distributions with glibc 2.35 or newer, such as Ubuntu 22.04 and 
 1. Download and unpack the archive, then start the Launcher:
 
    ```bash
-   tar xzf NDEX_v0.9.8-linux-x86_64.tar.gz
-   ./NDEX_v0.9.8-linux-x86_64/NDEX_Launcher
+   tar xzf NDEX_v0.9.9-linux-x86_64.tar.gz
+   ./NDEX_v0.9.9-linux-x86_64/NDEX_Launcher
    ```
 
 2. Keep the folder together: the apps share `_internal`.
@@ -80,7 +87,7 @@ First launch of a one-file EXE can take a few seconds while it unpacks.
 | **NDEX RAW** | Filmstrip, edit sync, native pixel inspection, color and local masks, batch PNG/JPEG export |
 | **NDEX Frame** | Place finished Masters on a crop-free canvas and export color-managed Instagram JPEG/PNG/WebP |
 
-Supported RAW: CR3 · CR2 · CRW · ARW · SRF · SR2 · NEF · NRW · DNG (Auto Selector)  
+Supported RAW: CR3 · CR2 · CRW · ARW · SRF · SR2 · NEF · NRW · DNG
 Filename matching: Canon `IMG_0001` · Nikon `DSC_0001`/`_DSC0001` · Sony `DSC00001`. Exact names take priority; a camera ID inside a renamed JPG can match a RAW whose name begins with that ID. Prefixed RAW names require an exact filename match.
 
 NDEX Frame input: JPG/JPEG · PNG · TIFF. Masters and existing outputs are never overwritten.
@@ -103,7 +110,7 @@ Camera/SD ─▶ NDEX One ─▶ date library
 
 ## NDEX RAW
 
-Use **Open in NDEX RAW** after extraction to open the work folder. Previews and full-resolution exports share one linear RGB development pipeline. Edits are saved locally and leave RAW files and XMP sidecars intact. Identical copies share an edit by content. Open previously edited files in their original location once before moving them.
+After extraction, **Edit n RAW files** opens copied and verified identical files only. **Open all in RAW** opens the entire work folder. Previews and full-resolution exports share one linear RGB development pipeline. Edits are saved locally and leave RAW files and XMP sidecars intact. Identical copies share an edit by content. Open previously edited files in their original location once before moving them.
 
 Filter the filmstrip by XMP rating and use Ctrl or Shift to select photos for sync. Inspect native pixels and the RGB histogram, then refine color or paint local masks. **Batch export** saves selected or all photos as 16-bit PNG or JPEG and can send completed PNGs to Frame together. The CLI equivalent is `python -m ndex_raw --source INPUT --batch OUTPUT --frame`. The Korean guide is in `ndex_raw/README.md` in the source tree and `Docs/NDEX_RAW.md` in the packages.
 
@@ -128,7 +135,7 @@ Shared settings `frame` section: `%LOCALAPPDATA%\NDEX\config\settings.json`
 ## Package layout
 
 ```
-NDEX_v0.9.8\                  also installed as C:\Program Files\NDEX\
+NDEX_v0.9.9\                  also installed as C:\Program Files\NDEX\
   NDEX_Launcher.exe           start here
   SHA256SUMS.txt
   Apps\
@@ -161,7 +168,7 @@ powershell -ExecutionPolicy Bypass -File .\build_all.ps1
 powershell -ExecutionPolicy Bypass -File .\build_all.ps1 -Installer
 ```
 
-Output: `release\NDEX_v0.9.8\` (portable package) and `release\NDEX_Setup_0.9.8.exe`.
+Output: `release\NDEX_v0.9.9\` (portable package) and `release\NDEX_Setup_0.9.9.exe`.
 
 The Linux package is built in the container from `build/linux/Dockerfile`; CI does the same on every pull request.
 

@@ -56,6 +56,7 @@ def pinned_paths(root: Path | None = None) -> set[str]:
         candidates = [
             str(document.get("last_manifest") or ""),
             str((document.get("context") or {}).get("handoff") or ""),
+            str((document.get("context") or {}).get("raw_handoff") or ""),
         ]
         pinned.update(path_key(value) for value in candidates if value)
     return pinned

@@ -270,7 +270,7 @@ class AutoSelectorService:
                     result.messages.append(
                         _("skipped existing {name}: {detail}").format(name=final_path.name, detail=detail)
                     )
-                    result.items.append({"path": str(final_path), "status": "skipped", "detail": detail})
+                    result.items.append({"path": str(final_path), "status": "skipped", "detail": detail, "identical": True})
                     continue
                 if action == "skip":
                     result.skipped += 1

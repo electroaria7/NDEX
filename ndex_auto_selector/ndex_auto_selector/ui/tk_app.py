@@ -276,8 +276,15 @@ class CopyDoneDialog(tk.Toplevel):
             )
         buttons = ttk.Frame(frame, style="CardInner.TFrame")
         buttons.pack(anchor="e", pady=(14, 0))
+        outputs = list(dict.fromkeys(
+            item["path"] for item in result.items
+            if item.get("status") == "copied" or item.get("identical") is True
+        ))
+        if outputs:
+            ttk.Button(buttons, text=_("Edit {count} RAW files").format(count=len(outputs)),
+                       command=lambda: self.open_raw(work_folder, outputs)).pack(side=tk.LEFT, padx=(0, 8))
         if result.copied or result.skipped:
-            ttk.Button(buttons, text=_("Open in NDEX RAW"),
+            ttk.Button(buttons, text=_("Open all in RAW"),
                        command=lambda: self.open_raw(work_folder)).pack(side=tk.LEFT, padx=(0, 8))
         open_button = ttk.Button(
             buttons, text=_("Open Work Folder"), style="Accent.TButton",
@@ -298,11 +305,21 @@ class CopyDoneDialog(tk.Toplevel):
             pass
         open_button.focus_set()
 
-    def open_raw(self, work_folder: str) -> None:
+    def open_raw(self, work_folder: str, outputs=None) -> None:
         from ndex_common.launch import launch_app
 
         try:
-            if launch_app("raw", ["--open", "--source", work_folder]):
+            args = ["--open", "--source", work_folder]
+            if outputs:
+                from ndex_common.manifest import write_manifest
+
+                handoff = write_manifest(
+                    type="select_handoff", app="auto_selector", source=str(Path(work_folder).resolve()),
+                    context={"target": "raw"}, counts={"selected": len(outputs)},
+                    items=[{"path": str(Path(p).absolute()), "status": "selected"} for p in outputs],
+                )
+                args = ["--open", "--handoff", str(handoff)]
+            if launch_app("raw", args):
                 self.destroy()
                 return
             messagebox.showerror("NDEX RAW", _("Could not find the app executable. Build or install it first."))
@@ -1005,6 +1022,14 @@ class AutoSelectorApp(tk.Tk):
             return
         options = self._copy_options()
         copyable = [m for m in self.summary.matches if m.status in ("matched", "chosen")]
+        from ndex_common.preflight import inspect_files
+
+        files = list(dict.fromkeys(m.raw_path for m in copyable if m.raw_path is not None))
+        summary, low, conflicts = inspect_files(files, Path(work_folder))
+        if low or (conflicts and options["duplicate_policy"] != "overwrite"):
+            if not messagebox.askyesno(NDEX_AUTO_SELECTOR_TITLE, summary + "\n\n" + _("Continue?"),
+                                       default="no", parent=self):
+                return
         if not self._confirm_replace(len(copyable), options, copyable, work_folder):
             return
         # Fixed now, not read when the job ends: the form can change while
@@ -1099,6 +1124,7 @@ class AutoSelectorApp(tk.Tk):
             if not self.cancel_event.is_set():
                 self.status_var.set(
                     _("Copying {current} of {total}: {name}").format(current=current, total=total, name=name)
+                    + self.job_clock.suffix(current, total)
                 )
         elif kind == "error":
             self._handle_error(event[1])
@@ -1330,6 +1356,9 @@ class AutoSelectorApp(tk.Tk):
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy
         if busy:
+            from ndex_common.progress import Progress
+
+            self.job_clock = Progress()
             self.cancel_event.clear()
         else:
             self.progress_bar.stop()

@@ -307,6 +307,29 @@ class SelectorUxAppTests(unittest.TestCase):
         self.assertEqual(str(self.app.selected_entry.cget("textvariable")), str(self.app.selected_jpg_var))
         self.assertFalse(self.app.use_folder_button.winfo_manager())
 
+    def test_raw_handoff_excludes_unverified_existing_files(self):
+        from ndex_common.manifest import raw_handoff
+
+        self.work.mkdir(exist_ok=True)
+        paths = [self.work / f"photo_{i}.nef" for i in range(3)]
+        for path in paths:
+            path.touch()
+        result = CopyResult(total=3, copied=1, skipped=2)
+        result.items = [{"path": str(paths[0]), "status": "copied"},
+                        {"path": str(paths[1]), "status": "skipped", "identical": True},
+                        {"path": str(paths[2]), "status": "skipped"}]
+        dialog = tk_app.CopyDoneDialog(self.app, result, str(self.work), lambda: None)
+        def widgets(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from widgets(child)
+        button = next(w for w in widgets(dialog) if w.winfo_class() == "TButton" and "2" in w.cget("text"))
+        with patch("ndex_common.launch.launch_app", return_value=True) as launch:
+            button.invoke()
+        args = launch.call_args.args[1]
+        self.assertEqual(args[:2], ["--open", "--handoff"])
+        self.assertEqual(raw_handoff(Path(args[2])), paths[:2])
+
     def test_open_work_folder_in_raw_editor_after_extraction(self):
         result = CopyResult(total=1, copied=1)
         dialog = tk_app.CopyDoneDialog(self.app, result, str(self.work), lambda: None)
