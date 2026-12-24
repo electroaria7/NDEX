@@ -10,7 +10,7 @@ from threading import Event
 from PySide6.QtCore import QPointF, Qt, QTimer, QSignalBlocker
 from PySide6.QtGui import QIcon, QImage, QShortcut
 from PySide6.QtWidgets import (
-    QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
+    QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
     QMenu, QPushButton, QScrollArea, QSizePolicy, QSlider, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -18,6 +18,7 @@ from ndex_common import session, workflow
 from ndex_common.branding import APP_ICON_64, get_branding_asset_path
 from ndex_common.i18n import _
 from ndex_common.launch import launch_app
+from ndex_common.osenv import any_case
 from ndex_common.raw_formats import RAW_EXTENSIONS
 from ndex_raw import batch, detail, dialogs, engine, inspection, optics, sync
 from ndex_raw.filmstrip import Filmstrip
@@ -31,7 +32,7 @@ from ndex_raw.recipes import (
     camera_profile_path, equipment_default, initial_edit, profile_only, recipe_path, save_default, save_recipe,
 )
 
-RAW_FILTER = "RAW (" + " ".join("*" + ext for ext in sorted(RAW_EXTENSIONS)) + ")"
+RAW_FILTER = any_case("RAW (" + " ".join("*" + ext for ext in sorted(RAW_EXTENSIONS)) + ")")
 COLOR_KEYS = ("warmth", "tint", "saturation")
 LIGHT_KEYS = ("exposure", "contrast", "highlights", "shadows", "whites", "blacks")
 
@@ -109,7 +110,7 @@ class _Preview:
 
 
 def _button(text, callback, *, toggle=False):
-    button = QPushButton(text)
+    button = QPushButton(text.replace("&", "&&"))
     button.setCheckable(toggle)
     button.clicked.connect(callback)
     button.setCursor(Qt.PointingHandCursor)
@@ -418,8 +419,8 @@ class Window(QMainWindow):
         return page
 
     def _switches(self, col, corrections):
-        options = QGridLayout()
-        options.setSpacing(4)
+        # One row layout per pair: a grid was squeezed when a taller font was used.
+        row = None
         buttons = {}
         for index, (key, name) in enumerate(corrections):
             button = _button(name, lambda checked, k=key: self.commit(replace(self.edit, **{k: checked})),
@@ -427,8 +428,11 @@ class Window(QMainWindow):
             button.setObjectName("lensToggle")
             button.setAccessibleName(name)
             buttons[key] = button
-            options.addWidget(button, index // 2, index % 2)
-        col.addLayout(options)
+            if index % 2 == 0:
+                row = QHBoxLayout()
+                row.setSpacing(4)
+                col.addLayout(row)
+            row.addWidget(button, 1)
         return buttons
 
     def _group(self, col, title, keys, labels):
@@ -776,7 +780,7 @@ class Window(QMainWindow):
     def choose_reference(self):
         name, _filter = QFileDialog.getOpenFileName(
             self, _("Choose an uncropped sRGB export of this same RAW."), str(self.paths[self.index].parent),
-            "RGB (*.jpg *.jpeg *.png *.tif *.tiff)")
+            any_case("RGB (*.jpg *.jpeg *.png *.tif *.tiff)"))
         if name:
             self.status.setText(_("Matching tone and color…"))
             self._submit("match", engine.match_reference, self.small.pixels, Path(name),
@@ -1142,7 +1146,7 @@ class Window(QMainWindow):
 
 
 STYLE = """
-QWidget { background: #101113; color: #eeeef1; font: 13px 'Segoe UI', 'Malgun Gothic'; }
+QWidget { background: #101113; color: #eeeef1; font: 13px 'Segoe UI', 'Malgun Gothic', 'Noto Sans', 'Noto Sans CJK KR'; }
 QFrame#top, QFrame#panel, QFrame#panel QWidget { background: #1c1d21; }
 QFrame#top { border-bottom: 1px solid #303136; }
 QFrame#panel { border-left: 1px solid #303136; }
@@ -1166,12 +1170,12 @@ QPushButton:checked, QFrame#panel QPushButton:checked { background: #422e25; col
 QPushButton#primary { background: #ff783b; color: #201107; font-weight: 700; padding: 8px 16px; }
 QPushButton#primary:hover { background: #ff9865; }
 QFrame#panel QPushButton#preset { padding: 6px 3px; font-size: 12px; }
-QFrame#panel QPushButton#lensToggle { padding: 6px 1px; font-size: 12px; }
+QFrame#panel QPushButton#lensToggle { padding: 6px 1px; min-height: 16px; font-size: 12px; }
 QComboBox QAbstractItemView { background: #26272c; selection-background-color: #454650; }
 QPushButton:disabled, QPushButton#primary:disabled, QFrame#panel QPushButton:disabled,
 QFrame#panel QLabel:disabled { color: #888990; background: #1c1d21; }
 QTabWidget::pane { border: none; }
-QTabBar::tab { padding: 9px 2px; width: 60px; color: #bcbfc8; background: #131417; }
+QTabBar::tab { padding: 9px 2px; min-width: 54px; color: #bcbfc8; background: #131417; }
 QTabBar::tab:selected { background: #34353b; color: #ff9362; font-weight: 650; }
 QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: #50535c; }
 QSlider::handle:horizontal { margin: -5px 0; width: 14px; border-radius: 7px; background: #f1f1f4; }

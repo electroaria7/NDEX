@@ -2,24 +2,20 @@
 
 from __future__ import annotations
 
-import os
 import sys
 import threading
 import traceback
 from datetime import datetime
 from pathlib import Path
 
+from ndex_common.osenv import local_data_candidates
 from ndex_common.version import NDEX_CHANNEL, NDEX_VERSION
 
 APP_NAME = "NDEX"
 
 
 def logs_dir() -> Path:
-    candidates: list[Path] = []
-    local_appdata = os.environ.get("LOCALAPPDATA")
-    if local_appdata:
-        candidates.append(Path(local_appdata) / APP_NAME / "logs")
-    candidates.append(Path.home() / "AppData" / "Local" / APP_NAME / "logs")
+    candidates = [root / APP_NAME / "logs" for root in local_data_candidates()]
     candidates.append(Path.home() / f".{APP_NAME.lower()}" / "logs")
 
     for candidate in candidates:

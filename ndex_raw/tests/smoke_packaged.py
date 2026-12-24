@@ -1,7 +1,8 @@
-"""Run with python -m ndex_raw.tests.smoke_packaged after PyInstaller."""
+"""Run with python -m ndex_raw.tests.smoke_packaged [PROGRAM] after PyInstaller."""
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 import numpy as np
@@ -15,7 +16,8 @@ from ndex_raw.tests.sensor import write_dng
 
 
 def main():
-    exe = Path(__file__).resolve().parents[1] / "dist" / "NDEX_RAW.exe"
+    exe = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
+           else Path(__file__).resolve().parents[1] / "dist" / "NDEX_RAW.exe")
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         os.environ["LOCALAPPDATA"] = str(root)

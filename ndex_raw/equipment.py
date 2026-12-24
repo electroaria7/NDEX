@@ -16,14 +16,15 @@ from dataclasses import dataclass, field, replace
 from PIL import ExifTags, Image
 from PIL.TiffImagePlugin import IFDRational
 
+from ndex_common.osenv import EXIFTOOL_NAME
 from ndex_raw.optics import LensProfile, find_profile
 
 
 def _read_tags(path: Path) -> dict:
     # In a frozen app __file__ is inside the bundle. Never look up an executable
     # in a photo directory or load a user-supplied ExifTool config.
-    tool = Path(__file__).resolve().parents[1] / "vendor" / "exiftool" / "exiftool.exe"
-    if os.name != "nt":
+    tool = Path(__file__).resolve().parents[1] / "vendor" / "exiftool" / EXIFTOOL_NAME
+    if os.name != "nt" and not tool.is_file():
         installed = shutil.which("exiftool")
         if not installed:
             return {}

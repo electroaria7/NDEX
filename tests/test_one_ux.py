@@ -199,6 +199,15 @@ class WindowTests(unittest.TestCase):
         self.assertFalse(hasattr(self.app, "preview_button"))
         self.assertIn("3. Press Analyze.", self.app.summary_var.get())
 
+    def test_options_are_visible_when_the_window_first_opens(self):
+        # Hiding the scrollbar while Tk placed the canvas left the form blank on X11.
+        self.app.deiconify()
+        self.app.after(700, self.app.quit)
+        self.app.mainloop()
+        viewport = self.app.options_viewport
+        self.assertTrue(viewport.canvas.winfo_ismapped())
+        self.assertGreater(viewport.content.winfo_width(), 300)
+
     def test_hints_follow_the_comboboxes(self):
         self.app.duplicate_var.set("Overwrite existing")
         self.app.verify_var.set("No check")
@@ -281,7 +290,7 @@ class WindowTests(unittest.TestCase):
 
         for label in ("Open Backup Folder", "Open in Image Manager"):
             with self.subTest(action=label), \
-                    patch.object(gui.os, "startfile") as open_folder, \
+                    patch.object(gui, "open_path") as open_folder, \
                     patch.object(gui, "launch_app", return_value=True) as launch, \
                     patch.object(self.app, "wait_window", side_effect=lambda d: click_action(d, label)):
                 self.app._show_completion_dialog("Done")

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import queue
 import threading
 import time
@@ -38,6 +37,7 @@ from .thumb_grid import ThumbnailGrid, TileInfo
 
 from ndex_common.i18n import _, ngettext
 from ndex_common.launch import launch_app
+from ndex_common.osenv import open_path
 from ndex_common.settings import get_section, update_section
 from ndex_common.theme import (
     APP_BG,
@@ -385,8 +385,8 @@ def operation_summary_text(kind: str, summary, destination) -> str:
 
 def _open_folder(path) -> None:
     try:
-        os.startfile(str(path))  # type: ignore[attr-defined]
-    except (AttributeError, OSError):
+        open_path(path)
+    except OSError:
         pass
 
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import gc
+import os
 import tempfile
 import tkinter as tk
 import unittest
@@ -354,7 +355,7 @@ class SelectOnOpenTests(unittest.TestCase):
         newer = _report(manifest_path=Path("C:/m/backup-2.json"), created_at="2026-09-02T12:00:00Z")
         older = _report(manifest_path=Path("C:/m/backup-1.json"))
         window = report_dialog.JobReportWindow(
-            self.root, title="NDEX One", reports=[newer, older], select=Path("c:/M/backup-1.json")
+            self.root, title="NDEX One", reports=[newer, older], select=Path("c:/M/backup-1.json" if os.name == "nt" else "C:/m/backup-1.json")
         )
         self.addCleanup(window.destroy)
         self.assertEqual(window.job_list.selection(), ("1",))

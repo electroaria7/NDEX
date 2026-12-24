@@ -13,6 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ndex_common.osenv import executable_name
+
 APP_COMMANDS = {
     "ndex_one": ("NDEX_One.exe", "main"),
     "image_manager": ("NDEX_Image_Manager.exe", "dsb_image_manager.main"),
@@ -60,7 +62,7 @@ def launch_app(app_key: str, extra_args: list[str] | tuple[str, ...] = ()) -> bo
 
 
 def _candidate_names(exe_name: str) -> tuple[str, ...]:
-    return (exe_name, *_EXE_ALIASES.get(exe_name, ()))
+    return tuple(executable_name(name) for name in (exe_name, *_EXE_ALIASES.get(exe_name, ())))
 
 
 def _find_executable(exe_name: str) -> Path | None:

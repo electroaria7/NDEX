@@ -25,6 +25,10 @@ def _normalised_path_key(path: Path) -> str:
     return os.path.normcase(str(path))
 
 
+def _sort_key(path: Path) -> tuple[str, str]:
+    return str(path).casefold(), str(path)
+
+
 def _is_supported_image(path: Path) -> bool:
     return path.is_file() and path.suffix.casefold() in SUPPORTED_SUFFIXES
 
@@ -63,9 +67,9 @@ def scan_paths(paths: list[Path], recursive: bool = False) -> ScanResult:
                 other.setdefault(_normalised_path_key(candidate), candidate)
 
     return ScanResult(
-        sorted(discovered.values(), key=lambda path: _normalised_path_key(path)),
-        sorted(raw.values(), key=lambda path: _normalised_path_key(path)),
-        sorted(other.values(), key=lambda path: _normalised_path_key(path)),
+        sorted(discovered.values(), key=_sort_key),
+        sorted(raw.values(), key=_sort_key),
+        sorted(other.values(), key=_sort_key),
     )
 
 

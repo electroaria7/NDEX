@@ -35,3 +35,43 @@ jobs:
           python -m unittest discover -s ndex_launcher/tests -v
           python -m unittest discover -s ndex_raw/tests -v
           python -m unittest discover -s ndex_frame/tests -v
+
+  linux:
+    # Tests the source, then builds and runs the portable package.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the packaging image
+        run: |
+          cp requirements.lock build/linux/
+          docker build -t ndex-linux build/linux
+          rm build/linux/requirements.lock
+      - name: Run unit tests
+        run: |
+          docker run --rm -v "$PWD:/work" ndex-linux bash -c '
+            set -e
+            git config --global --add safe.directory /work
+            for suite in tests dsb_image_manager/tests ndex_auto_selector/tests ndex_launcher/tests ndex_raw/tests ndex_frame/tests; do
+              QT_QPA_PLATFORM=offscreen xvfb-run -a -s "-screen 0 1600x1000x24" \
+                sh -c "openbox & exec python3 -m unittest discover -s $suite -v"
+            done'
+      - name: Build and check the package
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          docker run --rm -v "$PWD:/work" -v "$RUNNER_TEMP/out:/out" ndex-linux bash -c '
+            set -e
+            python3 build/linux/build_linux.py /out
+            mkdir /tmp/package
+            tar xzf /out/*.tar.gz -C /tmp/package
+            app=$(echo /tmp/package/*)
+            xvfb-run -a python3 tests/smoke_release.py "$app" /tmp/evidence
+            QT_QPA_PLATFORM=offscreen python3 -m ndex_raw.tests.smoke_packaged "$app/NDEX_RAW"
+            python3 tests/smoke_gui.py "$app"'
+          (cd "$RUNNER_TEMP/out" && sha256sum *.tar.gz)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ndex-linux-package
+          path: ${{ runner.temp }}/out/*.tar.gz
+          compression-level: 0
+          if-no-files-found: error

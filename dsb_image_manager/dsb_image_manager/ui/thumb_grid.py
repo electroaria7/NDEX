@@ -11,6 +11,7 @@ from tkinter import ttk
 
 from PIL import ImageTk
 
+from ndex_common.osenv import WHEEL_EVENTS, wheel_delta
 from ndex_common.theme import (
     ACCENT,
     BORDER,
@@ -92,7 +93,8 @@ class ThumbnailGrid(tk.Frame):
         self.canvas.bind("<Configure>", self._on_configure)
         self.canvas.bind("<Button-1>", self._click)
         self.canvas.bind("<Double-Button-1>", self._double)
-        self.canvas.bind("<MouseWheel>", self._wheel)
+        for sequence in WHEEL_EVENTS:
+            self.canvas.bind(sequence, self._wheel)
         self.metrics = self._make_metrics(tile_px)
 
     # ---- geometry ----
@@ -177,7 +179,7 @@ class ThumbnailGrid(tk.Frame):
         self.invalidate()
 
     def _wheel(self, event) -> str:
-        self.canvas.yview_scroll(int(-event.delta / 120 * 3), "units")
+        self.canvas.yview_scroll(int(-wheel_delta(event) / 120 * 3), "units")
         return "break"
 
     def _hit(self, event) -> int | None:

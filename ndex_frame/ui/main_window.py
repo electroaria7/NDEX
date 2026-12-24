@@ -48,6 +48,7 @@ from PySide6.QtWidgets import (
 
 from ndex_common.i18n import _, ngettext
 from ndex_common.branding import APP_ICON_ICO, NDEX_FRAME_TITLE, get_branding_asset_path
+from ndex_common.osenv import any_case
 from ndex_common.retry import path_key
 from ndex_common.theme import DANGER, TEXT_PRIMARY, apply_qt_theme
 from ndex_frame.core.framing_choices import normalize_hex_color
@@ -797,7 +798,7 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def _choose_files(self) -> None:
-        names, _filter = QFileDialog.getOpenFileNames(self, _("Open Master Images"), "", _("Images (*.jpg *.jpeg *.png *.tif *.tiff)"))
+        names, _filter = QFileDialog.getOpenFileNames(self, _("Open Master Images"), "", any_case(_("Images (*.jpg *.jpeg *.png *.tif *.tiff)")))
         if names:
             self.handoff_path = None
             self.controller.import_paths([Path(name) for name in names])

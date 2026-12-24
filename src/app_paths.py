@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-import os
 from shutil import copy2
 import sys
 from pathlib import Path
+
+from ndex_common.osenv import EXIFTOOL_NAME, local_data_candidates
 
 from .branding import APP_NAME, LEGACY_APP_NAME
 
@@ -28,12 +29,7 @@ def get_executable_dir() -> Path:
 
 
 def get_user_data_dir() -> Path:
-    candidates: list[Path] = []
-    local_appdata = os.environ.get("LOCALAPPDATA")
-    if local_appdata:
-        candidates.append(Path(local_appdata) / APP_NAME)
-
-    candidates.append(Path.home() / "AppData" / "Local" / APP_NAME)
+    candidates = [root / APP_NAME for root in local_data_candidates()]
     candidates.append(get_executable_dir() / LOCAL_DATA_DIR)
     candidates.append(Path.cwd() / LOCAL_DATA_DIR)
     candidates.extend(_legacy_user_data_candidates())
@@ -70,10 +66,10 @@ def get_default_settings_template_path() -> Path:
 
 def find_bundled_exiftool() -> Path | None:
     candidates = [
-        get_executable_dir() / "vendor" / "exiftool" / "exiftool.exe",
-        get_executable_dir() / "exiftool.exe",
-        get_bundle_dir() / "vendor" / "exiftool" / "exiftool.exe",
-        get_bundle_dir() / "exiftool.exe",
+        get_executable_dir() / "vendor" / "exiftool" / EXIFTOOL_NAME,
+        get_executable_dir() / EXIFTOOL_NAME,
+        get_bundle_dir() / "vendor" / "exiftool" / EXIFTOOL_NAME,
+        get_bundle_dir() / EXIFTOOL_NAME,
     ]
     for candidate in candidates:
         if candidate.exists():
@@ -82,11 +78,7 @@ def find_bundled_exiftool() -> Path | None:
 
 
 def _legacy_user_data_candidates() -> list[Path]:
-    candidates: list[Path] = []
-    local_appdata = os.environ.get("LOCALAPPDATA")
-    if local_appdata:
-        candidates.append(Path(local_appdata) / LEGACY_APP_NAME)
-    candidates.append(Path.home() / "AppData" / "Local" / LEGACY_APP_NAME)
+    candidates = [root / LEGACY_APP_NAME for root in local_data_candidates()]
     candidates.append(get_executable_dir() / LEGACY_LOCAL_DATA_DIR)
     candidates.append(Path.cwd() / LEGACY_LOCAL_DATA_DIR)
     return candidates

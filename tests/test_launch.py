@@ -9,6 +9,12 @@ from ndex_common import launch as launch_mod
 
 
 class LaunchResolutionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # These describe the Windows package layout on every test platform.
+        names = patch.object(launch_mod, "executable_name", side_effect=lambda name: name)
+        names.start()
+        self.addCleanup(names.stop)
+
     def assertSameFile(self, actual: Path | None, expected: Path) -> None:
         self.assertIsNotNone(actual)
         if actual is not None:

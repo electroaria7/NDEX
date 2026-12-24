@@ -413,7 +413,7 @@ class SelectOnOpenTests(unittest.TestCase):
     def test_the_named_job_is_selected(self) -> None:
         newer = _report(manifest_path=Path("C:/m/export-2.json"), created_at="2026-09-02T12:00:00Z")
         older = _report(manifest_path=Path("C:/m/export-1.json"))
-        dialog = FrameJobReportDialog([newer, older], select=Path("c:/M/export-1.json"))
+        dialog = FrameJobReportDialog([newer, older], select=Path("c:/M/export-1.json" if os.name == "nt" else "C:/m/export-1.json"))
         self.addCleanup(dialog.close)
         self.assertEqual(dialog.job_list.currentRow(), 1)
         self.assertIs(dialog.current, older)
