@@ -24,6 +24,7 @@ RETRYABLE = {
     "ndex_one": "backup",
     "auto_selector": "extract",
     "frame": "export",
+    "raw": "export",
 }
 
 
@@ -98,6 +99,9 @@ def retryable(report: JobReport) -> bool:
     ``plan_retry``'s question, and that one touches the filesystem, so a
     results list asks this first and plans only when the button is pressed.
     """
+    if report.app == "raw":
+        return supports_retry(report) and bool(report.context.get("batch")) and any(
+            item.path and item.status in ("pending", "failed") for item in report.items)
     return supports_retry(report) and bool(report.problem_paths())
 
 
@@ -117,7 +121,10 @@ def plan_retry(report: JobReport) -> RetryPlan:
     # for every file in it, which matters when the folder was a card since
     # unplugged or a share since disconnected: each stat there can hang.
     folder_present: dict[str, bool] = {}
-    for raw in report.problem_paths():
+    targets = report.problem_paths()
+    if report.app == "raw":
+        targets.extend(item.path for item in report.items if item.status == "pending" and item.path)
+    for raw in targets:
         path = Path(raw)
         key = path_key(path)
         if key in seen:

@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import Callable, Sequence
 
 from ndex_common.i18n import _, ngettext
@@ -223,6 +223,7 @@ class JobReportWindow(tk.Toplevel):
 
         self.copy_button = ttk.Button(first_row, text=_("Copy Problem Paths"), command=self._copy_problems)
         self.copy_button.pack(side=tk.LEFT)
+        ttk.Button(first_row, text=_("Save CSV…"), command=self._save_csv).pack(side=tk.LEFT, padx=SPACE_SM)
 
         ttk.Label(second_row, text=_("Open folder:"), style="CardMuted.TLabel").pack(side=tk.LEFT, padx=(0, SPACE_SM))
         self.source_button = ttk.Button(second_row, text=_("Source"), command=self._open_source)
@@ -268,7 +269,9 @@ class JobReportWindow(tk.Toplevel):
         self.retry_button.state(
             ["!disabled"] if self.retry is not None and retryable(report) else ["disabled"]
         )
-        self.open_app_button.configure(text=_("Retry in {app}...").format(app=report.app_label))
+        label = _("Resume in RAW…") if report.app == "raw" and report.counts.get("pending") else (
+            _("Retry in {app}...").format(app=report.app_label))
+        self.open_app_button.configure(text=label)
         self.open_app_button.state(
             ["!disabled"] if self.open_in_app is not None and retryable(report) else ["disabled"]
         )
@@ -301,6 +304,21 @@ class JobReportWindow(tk.Toplevel):
             return
         self.destroy()
         run(report)
+
+    def _save_csv(self):
+        from ndex_common.report import save_csv
+
+        report = self.current
+        if not report:
+            return
+        name = filedialog.asksaveasfilename(parent=self, defaultextension=".csv", confirmoverwrite=False,
+                                            initialfile=report.manifest_path.stem + ".csv",
+                                            filetypes=[("CSV", "*.csv")])
+        if name:
+            try:
+                save_csv(report, Path(name))
+            except (OSError, ValueError) as exc:
+                messagebox.showerror(self.title(), str(exc), parent=self)
 
     def _copy_problems(self) -> None:
         if self.current is None:
@@ -360,6 +378,8 @@ def _where_to_retry(report: JobReport, here: bool) -> str:
     The Launcher shows every app's jobs but runs none of them, so from there
     the answer is always another window.
     """
+    if report.app == "raw":
+        return _("Use the latest RAW batch in Launcher Job Results.")
     if not supports_retry(report):
         return _("Re-run the job with the same folders to retry them.")
     if here:

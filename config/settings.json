@@ -8,6 +8,7 @@
     ".sr2",
     ".nef",
     ".nrw",
+    ".dng",
     ".jpg",
     ".jpeg"
   ],
@@ -26,12 +27,14 @@
     "srf": true,
     "sr2": true,
     "nef": true,
-    "nrw": true
+    "nrw": true,
+    "dng": true
   },
   "raw_brands": {
     "canon": true,
     "sony": false,
-    "nikon": false
+    "nikon": false,
+    "adobe": true
   },
   "last_source": "",
   "last_destination": ""

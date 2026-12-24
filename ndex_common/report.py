@@ -68,6 +68,7 @@ def count_text(key: str) -> str:
         "selected": _("selected"),
         "overwritten": _("overwritten"),
         "skipped": _("skipped"),
+        "pending": _("pending"),
         "ambiguous": _("ambiguous"),
         "missing": _("missing"),
         "failed": _("failed"),
@@ -88,7 +89,7 @@ APP_TYPES = {
 _STAMP = re.compile(r"-(" + chr(92) + "d{8}T" + chr(92) + "d{6}Z)(?:-(" + chr(92) + "d+))?" + chr(92) + ".json$")
 
 # Counts worth showing, in the order a reader cares about them.
-COUNT_ORDER = ("copied", "exported", "written", "selected", "overwritten", "skipped", "ambiguous", "missing", "failed")
+COUNT_ORDER = ("copied", "exported", "written", "selected", "overwritten", "skipped", "pending", "ambiguous", "missing", "failed")
 
 # Item statuses that mean the file did not make it.
 PROBLEM_STATUSES = frozenset({"failed", "error", "ambiguous", "missing"})
@@ -147,6 +148,8 @@ class JobReport:
             return _("XMP Export")
         if self.type == "select_handoff" and self.context.get("target") == "auto_selector":
             return _("Send to Auto Selector")
+        if self.type == "select_handoff" and self.context.get("target") == "raw":
+            return _("Edit in RAW")
         return type_text(self.type)
 
     @property
@@ -426,6 +429,28 @@ def _read_items(raw: Any) -> Iterable[JobItem]:
             )
         )
     return items
+
+
+def save_csv(report: JobReport, path: Path) -> None:
+    """Export the recorded counts and rows. Never infer missing rows from a sampled history."""
+    import csv
+
+    def safe(value):
+        text = str(value)
+        return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
+
+    if path.suffix.lower() != ".csv":
+        raise ValueError(_("Choose a new CSV file."))
+    with path.open("x", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["app", "job", "utc", "row", "status", "count", "path", "destination", "detail"])
+        prefix = [safe(report.app), safe(report.type), safe(report.created_at)]
+        for status, count in report.counts.items():
+            writer.writerow([*prefix, "total", safe(status), count, safe(report.source),
+                             safe(report.destination), "cancelled" if report.cancelled else ""])
+        for item in report.items:
+            writer.writerow([*prefix, "file" if item.path else "summary", safe(item.status), "",
+                             safe(item.path), safe(item.destination), safe(item.detail)])
 
 
 def _as_int(value: Any) -> int:

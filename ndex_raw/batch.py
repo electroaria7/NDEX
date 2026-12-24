@@ -79,7 +79,7 @@ def _one(path, options, cancel):
     return engine.export(pixels, edit, dest, gear, neural, quality=options.quality, edge=options.edge, check=check)
 
 
-def run(paths, options, cancel=None, progress=None):
+def run(paths, options, cancel=None, progress=None, *, previous=None):
     cancel = cancel or Event()
     result = Report()
     items = []
@@ -100,12 +100,18 @@ def run(paths, options, cancel=None, progress=None):
             result.outputs.append(output)
             items.append(dict(path=str(path), status="exported", destination=str(output)))
     result.cancelled = cancel.is_set()
-    source = str(paths[0].parent) if paths else ""
+    pending = len(paths) - len(items)
+    items.extend(dict(path=str(p), status="pending") for p in paths[len(items):])
+    for item in items:
+        item["path"] = str(Path(item["path"]).absolute())
+    source = str(paths[0].absolute().parent) if paths else ""
     result.manifest = workflow.record_job(
-        app="raw", type="export", source=source, destination=str(options.folder),
+        app="raw", type="export", source=source, destination=str(options.folder.absolute()),
         folders={"source": source, "output": str(options.folder)}, items=items,
-        counts={"exported": len(result.outputs), "failed": len(result.errors), "skipped": len(paths)-len(items)},
-        context={"cancelled": result.cancelled, "format": options.format, "long_edge": options.edge})
+        counts={"exported": len(result.outputs), "failed": len(result.errors), "pending": pending},
+        context={"batch": True, "cancelled": result.cancelled, "format": options.format,
+                 "quality": options.quality, "long_edge": options.edge, "frame": options.frame,
+                 "continued_from": str(previous or "")})
     if not result.manifest:
         result.errors.append(_("Could not save job history."))
     if options.frame and result.outputs and not result.cancelled and not open_frame(result.outputs):

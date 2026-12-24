@@ -59,7 +59,7 @@ class ExtensionTableTests(unittest.TestCase):
         expected = {
             ".cr3": ("cr3", "canon"), ".cr2": ("cr2", "canon"), ".crw": ("crw", "canon"),
             ".arw": ("arw", "sony"), ".srf": ("srf", "sony"), ".sr2": ("sr2", "sony"),
-            ".nef": ("nef", "nikon"), ".nrw": ("nrw", "nikon"),
+            ".nef": ("nef", "nikon"), ".nrw": ("nrw", "nikon"), ".dng": ("dng", "adobe"),
         }
         for extension, (file_type, brand) in expected.items():
             for name in (f"IMG_0001{extension}", f"IMG_0001{extension.upper()}"):
@@ -76,7 +76,7 @@ class ExtensionTableTests(unittest.TestCase):
         self.assertEqual(one_types.get_file_type_label("nrw"), "Nikon RAW (.NRW)")
         self.assertEqual(
             [t for t in one_types.FILE_TYPE_ORDER if t != "crw"],
-            ["jpg", "cr3", "cr2", "arw", "srf", "sr2", "nef", "nrw"],
+            ["jpg", "cr3", "cr2", "arw", "srf", "sr2", "nef", "nrw", "dng"],
         )
         self.assertEqual(
             one_types.get_visible_file_types({"canon": True}), ["jpg", "cr3", "cr2", "crw"]

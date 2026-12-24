@@ -7,7 +7,7 @@ from pathlib import Path
 from .app_paths import get_default_settings_template_path, get_user_config_dir
 
 DEFAULT_SETTINGS = {
-    "supported_extensions": [".cr3", ".cr2", ".crw", ".arw", ".srf", ".sr2", ".nef", ".nrw", ".jpg", ".jpeg"],
+    "supported_extensions": [".cr3", ".cr2", ".crw", ".arw", ".srf", ".sr2", ".nef", ".nrw", ".dng", ".jpg", ".jpeg"],
     "folder_pattern": "{YYYY}/{MM}/{MMDD}/{type}",
     "duplicate_policy": "rename",
     "verify_mode": "size",
@@ -26,11 +26,13 @@ DEFAULT_SETTINGS = {
         "sr2": True,
         "nef": True,
         "nrw": True,
+        "dng": True,
     },
     "raw_brands": {
         "canon": True,
         "sony": False,
         "nikon": False,
+        "adobe": True,
     },
     "last_source": "",
     "last_destination": "",

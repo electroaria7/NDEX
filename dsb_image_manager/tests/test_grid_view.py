@@ -240,6 +240,29 @@ class GridAppTests(unittest.TestCase):
         rows = self.rows()
         return sorted(rows.index(iid) for iid in self.app.tree.selection())
 
+    def test_compare_holds_reference_and_marks_only_the_chosen_side(self):
+        from dsb_image_manager.dsb_image_manager.ui.compare import Comparison
+
+        self.app._on_tile_click(2, False, False)
+        self.app._on_tile_click(5, False, True)
+        self.app.open_compare()
+        view = next(w for w in self.app.winfo_children() if isinstance(w, Comparison))
+        self.addCleanup(view.destroy)
+        pump(self.app, .2)
+        self.assertEqual([view.record(i).id for i in (0, 1)],
+                         [int(self.rows()[i]) for i in (2, 5)])
+        view.set_zoom(2)
+        view.move(1)
+        pump(self.app, .2)
+        self.assertEqual(view.record(0).id, int(self.rows()[2]))
+        self.assertTrue(all(view.photos))
+        view.mark(1, 4)
+        view.mark(0, "Pick")
+        self.assertEqual(view.record(1).rating, 4)
+        self.assertEqual(view.record(0).rating, 0)
+        self.assertEqual(view.record(0).pick_status, "Pick")
+        self.assertEqual(view.record(1).pick_status, "Unrated")
+
     def test_grid_is_virtualized_and_loads_visible_thumbnails_only(self):
         self.assertGreater(self.grid.columns, 1)
         drawn = len(self.grid._tiles)

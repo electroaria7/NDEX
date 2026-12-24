@@ -89,6 +89,31 @@ def load_manifest(path: Path) -> dict[str, Any] | None:
     return payload
 
 
+def raw_handoff(path: Path) -> list[Path]:
+    """Only explicitly selected RAW files in this extraction, never the whole directory."""
+    from ndex_common.raw_formats import is_raw_path
+
+    payload = load_manifest(path)
+    if not payload or payload.get("type") != "select_handoff" or payload.get("app") != "auto_selector":
+        return []
+    if not isinstance(payload.get("context"), dict) or payload["context"].get("target") != "raw":
+        return []
+    if not isinstance(payload.get("items"), list) or not isinstance(payload.get("source"), str):
+        return []
+    folder = Path(payload["source"])
+    if not folder.is_absolute():
+        return []
+    folder = folder.resolve()
+    files = {}
+    for item in payload["items"]:
+        if not isinstance(item, dict) or item.get("status") != "selected":
+            continue
+        p = Path(str(item.get("path", "")))
+        if is_raw_path(p) and p.is_absolute() and p.is_file() and p.resolve().parent == folder:
+            files[p] = None
+    return list(files)
+
+
 def frame_ready_paths(paths: Iterable[Path]) -> list[Path]:
     """Keep files Frame can import (JPG/PNG/TIFF). Missing paths are dropped."""
     ready: list[Path] = []

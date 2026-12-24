@@ -19,6 +19,8 @@ def main(argv=None) -> int:
     performance.initialize()
     parser = argparse.ArgumentParser(description="NDEX RAW")
     parser.add_argument("--open", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--handoff", type=Path)
+    parser.add_argument("--retry", type=Path)
     parser.add_argument("--source", type=Path, help="RAW file or folder")
     parser.add_argument("files", type=Path, nargs="*")
     output = parser.add_mutually_exclusive_group()
@@ -51,6 +53,8 @@ def main(argv=None) -> int:
         if not args.ai_denoise.isdecimal() or len(args.ai_denoise) > 3 or int(args.ai_denoise) > 100:
             parser.error("--ai-denoise requires auto or an integer between 0 and 100")
     paths = ([args.source] if args.source else []) + args.files
+    if (args.handoff or args.retry) and (paths or args.export or args.batch or (args.retry and args.handoff)):
+        parser.error("Open a single handoff or retry job without other inputs")
     skip_lens = args.no_distortion or args.no_vignetting or args.no_chromatic_aberration or args.no_axial_aberration
     if not args.export and (args.original or args.profile or args.reference or skip_lens
                             or args.no_denoise or args.no_sharpen or args.ai_denoise is not None or args.no_ai_denoise):
@@ -124,10 +128,26 @@ def main(argv=None) -> int:
     i18n.init("raw")
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setStyle("Fusion")
+    if args.retry:
+        from ndex_raw.recovery import retry_dialog
+
+        app.setQuitOnLastWindowClosed(False)
+        return retry_dialog(args.retry)
+    if args.handoff:
+        from ndex_common.manifest import raw_handoff
+        from PySide6.QtWidgets import QMessageBox
+
+        paths = raw_handoff(args.handoff)
+        if not paths:
+            QMessageBox.warning(None, "NDEX RAW", i18n._("No supported RAW files in this selection."))
+            return 1
     window = Window()
     window.show()
     if paths:
-        window.open_paths(paths)
+        if args.handoff:
+            window.open_paths(paths, handoff=args.handoff)
+        else:
+            window.open_paths(paths)
     return app.exec()
 
 

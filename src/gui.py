@@ -562,6 +562,8 @@ class DSBApp(tk.Tk):
 
     def _rewrap_labels(self, _event=None) -> None:
         for label, container, margin in self._wrap_labels:
+            if not container.winfo_exists() or not label.winfo_exists():
+                continue
             width = container.winfo_width() - margin
             if width > 100:
                 label.configure(wraplength=width)
@@ -905,6 +907,9 @@ class DSBApp(tk.Tk):
             messagebox.showerror(_("Missing Folder"), _("Backup destination does not exist."))
 
     def _run_worker(self, target) -> None:
+        from ndex_common.progress import Progress
+
+        self.job_clock = Progress()
         self.cancel_event.clear()
         self._last_progress_at = 0.0
         self._update_button_states()
@@ -953,7 +958,7 @@ class DSBApp(tk.Tk):
                 progress = 0 if total == 0 else (current / total) * 100
                 self.progress_var.set(progress)
                 if not self.cancel_event.is_set() and not self._closing:
-                    self.status_var.set(self._progress_text(stage, current, total, name))
+                    self.status_var.set(self._progress_text(stage, current, total, name) + self.job_clock.suffix(current, total))
             elif kind == "analysis_done":
                 summary = item[1]
                 job = self.pending_analysis
