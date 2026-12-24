@@ -106,10 +106,13 @@ class LauncherLayoutTests(unittest.TestCase):
     def test_one_row_layout_is_used_when_all_headings_fit(self) -> None:
         app = LauncherApp()
         self.addCleanup(app.destroy)
+        # Windows caps a window near the screen size unless maxsize says otherwise.
+        app.maxsize(1600, 900)
         for size in ("1280x620", "1440x680"):
             with self.subTest(size=size):
                 app.geometry(size)
                 app.update()
+                self.assertEqual(app.winfo_width(), int(size.split("x")[0]))
                 rows = {int(card.grid_info()["row"]) for card in app._cards.values()}
                 columns = [int(app._cards[key].grid_info()["column"]) for key in app._cards]
                 self.assertEqual(rows, {0})
