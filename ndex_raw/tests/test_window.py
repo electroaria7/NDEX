@@ -71,6 +71,34 @@ class WindowTests(unittest.TestCase):
         w.rating.setCurrentIndex(4)
         self.assertEqual(w.strip.selected_paths(), [w.paths[1]])
 
+    def test_native_histogram_pan_and_overlays(self):
+        from PySide6.QtCore import QPointF
+        import numpy as np
+        from ndex_raw import engine, inspection
+
+        w = self.w
+        w.commit(Edit(angle=5, crop=(.1, .1, .8, .8), warmth=12))
+        w.zoom.click()
+        self.settle()
+        self.assertTrue(w.canvas.native)
+        expected = engine.render(w.original, w.edit, lens=w.equipment.optics, iso=w.equipment.iso)
+        self.assertEqual(w.canvas.after, engine.as_qimage(expected))
+        for c, curve in enumerate(w.histogram.counts):
+            np.testing.assert_array_equal(curve, np.bincount(expected[..., c].ravel(), minlength=256))
+        w.show_light.click()
+        w.show_dark.click()
+        self.settle()
+        self.assertEqual(w.canvas.after, inspection.inspect_pixels(expected.copy(), True, True)[0])
+        w.canvas.after = engine.as_qimage(np.zeros((1800, 2400, 3), np.uint8))
+        w.canvas.pan = QPointF(5000, -5000)
+        area = w.canvas.area()
+        self.assertAlmostEqual(area.left(), 0)
+        self.assertAlmostEqual(area.bottom(), w.canvas.height())
+        self.assertEqual(area.width()*w.canvas.devicePixelRatioF(), 2400)
+        w.tabs.setCurrentIndex(1)
+        self.settle()
+        self.assertFalse(w.canvas.native or w.zoom.isChecked())
+
     def test_change_photo_undo_comparison_and_restore(self):
         w = self.w
         self.assertEqual(len(w.paths), 2)

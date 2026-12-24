@@ -51,6 +51,9 @@ class Canvas(QWidget):
         self.crop = (0, 0, 1, 1)
         self.cropping = self.locked = self.leveling = False
         self.divider = .5
+        self.native = False
+        self.pan = QPointF()
+        self.panning = False
         self.anchor = None
         self.setMinimumSize(260, 220)
         self.setMouseTracking(True)
@@ -58,6 +61,14 @@ class Canvas(QWidget):
     def area(self):
         if self.after.isNull():
             return QRectF()
+        if self.native:
+            scale = self.devicePixelRatioF()
+            w, h = self.after.width()/scale, self.after.height()/scale
+            dx, dy = max(0, (w-self.width())/2), max(0, (h-self.height())/2)
+            self.pan = QPointF(clamp(self.pan.x(), -dx, dx), clamp(self.pan.y(), -dy, dy))
+            x = (self.width()-w)/2 + self.pan.x()
+            y = (self.height()-h)/2 + self.pan.y()
+            return QRectF(round(x*scale)/scale, round(y*scale)/scale, w, h)
         available = self.rect().adjusted(22, 14, -22, -14)
         size = self.after.size().scaled(available.size(), Qt.KeepAspectRatio)
         box = QRectF(0, 0, size.width(), size.height())
@@ -96,12 +107,13 @@ class Canvas(QWidget):
             p.end()
             return
         box = self.area()
-        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.setRenderHint(QPainter.SmoothPixmapTransform, not self.native)
         p.drawImage(box, self.after)
         if self.cropping:
             self.draw_crop(p, box)
         elif not self.before.isNull():
-            x = box.left() + self.divider * box.width()
+            visible = box.intersected(QRectF(self.rect()))
+            x = visible.left() + self.divider * visible.width()
             p.save()
             p.setClipRect(QRectF(box.left(), box.top(), x-box.left(), box.height()))
             p.drawImage(box, self.before)
@@ -110,11 +122,11 @@ class Canvas(QWidget):
             p.drawLine(QPointF(x, box.top()), QPointF(x, box.bottom()))
             p.setRenderHint(QPainter.Antialiasing)
             p.setBrush(Qt.white)
-            p.drawEllipse(QPointF(x, box.center().y()), 15, 15)
+            p.drawEllipse(QPointF(x, visible.center().y()), 15, 15)
             p.setPen(Qt.black)
-            p.drawText(QRectF(x-15, box.center().y()-15, 30, 30), Qt.AlignCenter, "‹  ›")
-            for left, name in ((box.left()+12, _("Before")), (box.right()-72, _("After"))):
-                tag = QRectF(left, box.top()+12, 60, 25)
+            p.drawText(QRectF(x-15, visible.center().y()-15, 30, 30), Qt.AlignCenter, "‹  ›")
+            for left, name in ((visible.left()+12, _("Before")), (visible.right()-72, _("After"))):
+                tag = QRectF(left, visible.top()+12, 60, 25)
                 p.fillRect(tag, QColor(15, 16, 20, 205))
                 p.setPen(Qt.white)
                 p.drawText(tag, Qt.AlignCenter, name)
@@ -152,6 +164,10 @@ class Canvas(QWidget):
         pt = event.position()
         if not self.area().contains(pt):
             return
+        visible = self.area().intersected(QRectF(self.rect()))
+        divider = visible.left() + self.divider * visible.width()
+        self.panning = self.native and (self.before.isNull() or abs(pt.x()-divider) > 15)
+        self.start_pan = self.pan
         self.corner = self.corner_at(pt)
         if self.cropping and not self.leveling and not self.corner and not self.crop_box().contains(pt):
             return
@@ -163,7 +179,9 @@ class Canvas(QWidget):
         pos = event.position()
         if self.anchor is None:
             cursor = Qt.ArrowCursor
-            if self.cropping:
+            if self.native:
+                cursor = Qt.OpenHandCursor
+            elif self.cropping:
                 corner = self.corner_at(pos)
                 if self.leveling:
                     cursor = Qt.CrossCursor
@@ -177,11 +195,15 @@ class Canvas(QWidget):
             return
         self.tip = pos
         box = self.area()
-        if self.cropping and not self.leveling:
+        if self.panning:
+            self.pan = self.start_pan + (pos - self.anchor)
+            self.setCursor(Qt.ClosedHandCursor)
+        elif self.cropping and not self.leveling:
             delta = pos - self.anchor
             self.crop = drag_crop(self.start_crop, self.corner, delta.x()/box.width(),
                                   delta.y()/box.height(), self.locked)
         elif not self.cropping and not self.before.isNull():
+            box = box.intersected(QRectF(self.rect()))
             self.divider = clamp((pos.x()-box.left())/box.width())
         self.update()
 
@@ -191,6 +213,7 @@ class Canvas(QWidget):
         self.mouseMoveEvent(event)
         delta = self.tip - self.anchor
         self.anchor = None
+        self.panning = False
         if self.cropping and self.leveling:
             if delta.manhattanLength() > 6:
                 angle = math.degrees(math.atan2(delta.y(), delta.x()))

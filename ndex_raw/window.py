@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Event
 
-from PySide6.QtCore import Qt, QTimer, QSignalBlocker
+from PySide6.QtCore import QPointF, Qt, QTimer, QSignalBlocker
 from PySide6.QtGui import QIcon, QImage, QShortcut
 from PySide6.QtWidgets import (
     QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
@@ -19,7 +19,7 @@ from ndex_common.branding import APP_ICON_64, get_branding_asset_path
 from ndex_common.i18n import _
 from ndex_common.launch import launch_app
 from ndex_common.raw_formats import RAW_EXTENSIONS
-from ndex_raw import batch, detail, dialogs, engine, optics, sync
+from ndex_raw import batch, detail, dialogs, engine, inspection, optics, sync
 from ndex_raw.filmstrip import Filmstrip
 from ndex_raw.canvas import Canvas, clamp, fit_crop
 from ndex_raw.engine import Edit
@@ -82,7 +82,7 @@ class _Preview:
         self.key = self.corrected = None
         self.detail_key = self.filtered = None
 
-    def render(self, edit, compare):
+    def render(self, edit, compare, warnings=None):
         key = edit.lens_settings, edit.ai_denoise, edit.ai_amount if edit.ai_denoise else None
         if self.key != key:
             source = engine.source_pixels(self.pixels, edit, self.neural)
@@ -93,13 +93,16 @@ class _Preview:
             self.filtered = detail.apply(self.corrected, denoise=edit.standard_denoise, sharpen=edit.sharpen,
                                          noise=self.noise)
             self.detail_key = (edit.standard_denoise, edit.sharpen)
-        after = engine.as_qimage(engine.render_corrected(self.filtered, edit))
+        pixels = engine.render_corrected(self.filtered, edit)
         before = QImage()
         if compare:
             # The unprocessed side keeps only the user's crop and angle.
             original = Edit(angle=edit.angle, crop=edit.crop)
             before = engine.as_qimage(engine.render_corrected(self.pixels, original))
-        return after, before
+        if warnings is None:
+            return engine.as_qimage(pixels), before
+        after, counts = inspection.inspect_pixels(pixels, *warnings)
+        return after, before, counts
 
 
 def _button(text, callback, *, toggle=False):
@@ -259,6 +262,20 @@ class Window(QMainWindow):
         right = QVBoxLayout(panel)
         right.setContentsMargins(12, 14, 12, 14)
         right.setSpacing(10)
+        self.histogram = inspection.Histogram()
+        self.histogram.setToolTip(_("RGB histogram · current image before clipping warnings"))
+        right.addWidget(self.histogram)
+        inspect_row = QHBoxLayout()
+        self.zoom = _button(_("100%"), self.toggle_zoom, toggle=True)
+        self.zoom.setToolTip(_("Native pixels · drag to pan"))
+        self.show_dark = _button(_("Shadows"), self.request_preview, toggle=True)
+        self.show_light = _button(_("Highlights"), self.request_preview, toggle=True)
+        self.show_dark.setToolTip(_("Blue · a channel reaches 0"))
+        self.show_light.setToolTip(_("Red · a channel reaches 255"))
+        for button in (self.zoom, self.show_dark, self.show_light):
+            button.setObjectName("lensToggle")
+            inspect_row.addWidget(button, 1)
+        right.addLayout(inspect_row)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
@@ -274,7 +291,7 @@ class Window(QMainWindow):
         for key, fn in (("Ctrl+O", self.choose_files), ("Ctrl+E", self.export_button.click),
                         ("Ctrl+C", self.copy_button.click), ("Ctrl+V", self.paste_button.click),
                         ("Ctrl+Z", self.undo.click), ("Ctrl+Y", self.redo.click),
-                        ("Y", self.compare.click), ("R", self.switch_crop),
+                        ("Z", self.zoom.click), ("Y", self.compare.click), ("R", self.switch_crop),
                         ("Left", self.prev.click), ("Right", self.next.click)):
             QShortcut(key, self, activated=fn)
 
@@ -479,7 +496,8 @@ class Window(QMainWindow):
             control.setEnabled(not busy and not self.closing)
         self.prev.setEnabled(self.files.isEnabled() and self.index > 0)
         self.next.setEnabled(self.files.isEnabled() and self.index + 1 < len(self.paths))
-        for control in (self.tabs, self.export_button, self.frame, self.reset, self.compare):
+        for control in (self.tabs, self.export_button, self.frame, self.reset, self.compare,
+                        self.zoom, self.show_dark, self.show_light):
             control.setEnabled(available)
         self.batch_button.setEnabled(bool(self.paths) and self.files.isEnabled())
         self.copy_button.setEnabled(available)
@@ -647,7 +665,16 @@ class Window(QMainWindow):
         except OSError as exc:
             QMessageBox.warning(self, "NDEX RAW", _("Could not save local edits.") + f"\n{exc}")
 
+    def toggle_zoom(self):
+        self.canvas.pan = QPointF()
+        if self.zoom.isChecked() and self.canvas.cropping:
+            self.tabs.setCurrentIndex(0)
+        else:
+            self.request_preview()
+
     def change_mode(self, index):
+        if index == 1:
+            self.zoom.setChecked(False)
         self.level.setChecked(False)
         self.canvas.leveling = False
         self.canvas.cropping = index == 1
@@ -817,6 +844,10 @@ class Window(QMainWindow):
         self.canvas.locked = False
         self.ratios.setCurrentIndex(0)
         self.canvas.after = self.canvas.before = QImage()
+        self.zoom.setChecked(False)
+        self.canvas.native = False
+        self.histogram.counts = None
+        self.histogram.update()
         self.canvas.anchor = None
         self.equipment, self.recent = Equipment(), None
         self.equipment_label.hide()
@@ -952,8 +983,16 @@ class Window(QMainWindow):
 
     def _start_preview(self):
         edit = replace(self.edit, crop=Edit().crop) if self.canvas.cropping else self.edit
+        warnings = self.show_dark.isChecked(), self.show_light.isChecked()
+        if self.zoom.isChecked():
+            if self.drag_start is not None:
+                return  # Coalesce slider input until release at native size.
+            self.status.setText(_("Rendering full resolution…"))
+            self._submit("preview", inspection.native, self.original, edit, self.equipment, self.neural,
+                         self.compare.isChecked(), warnings)
+            return
         preview = self.quick if self.drag_start is not None else self.small
-        self._submit("preview", preview.render, edit, self.compare.isChecked())
+        self._submit("preview", preview.render, edit, self.compare.isChecked(), warnings)
 
     def _submit(self, kind, fn, *args):
         # A new load/export supersedes a running preview. The single worker runs
@@ -986,8 +1025,13 @@ class Window(QMainWindow):
             elif kind == "match":
                 self.matched(*result)
             elif kind == "preview":
-                if serial == self.serial or self.drag_start is not None:
-                    self.canvas.after, self.canvas.before = result
+                if serial == self.serial or (self.drag_start is not None and not self.zoom.isChecked()):
+                    self.canvas.after, self.canvas.before, self.histogram.counts = result
+                    self.histogram.update()
+                    self.canvas.native = self.zoom.isChecked()
+                    if self.status.text() == _("Rendering full resolution…"):
+                        self.status.setText(_("Native pixels · drag to pan") if self.canvas.native
+                                            else self.paths[self.index].name)
                     self.canvas.message = ""
                     if self.summary:
                         self.status.setText(self.summary)
