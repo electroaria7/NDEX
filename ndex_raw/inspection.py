@@ -4,16 +4,19 @@ from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath
 from PySide6.QtWidgets import QWidget
 
-from ndex_raw import engine
+from ndex_raw import engine, masks
 
 
-def inspect_pixels(pixels, shadows=False, highlights=False):
+def inspect_pixels(pixels, shadows=False, highlights=False, overlay=None):
     counts = np.zeros((3, 256), dtype=np.int64)
     for y in range(0, len(pixels), 256):
         region = pixels[y:y+256]
         for c in range(3):
             counts[c] += np.bincount(region[..., c].ravel(), minlength=256)
-        if shadows or highlights:
+        if overlay:
+            amount = masks.weights(*overlay, y, len(region))[..., None] * .55
+            region[:] = region*(1-amount) + np.array([255, 65, 95], np.float32)*amount
+        elif shadows or highlights:
             dark = np.min(region, axis=2) == 0 if shadows else None
             bright = np.max(region, axis=2) == 255 if highlights else None
             if shadows:
@@ -23,9 +26,10 @@ def inspect_pixels(pixels, shadows=False, highlights=False):
     return engine.as_qimage(pixels), counts
 
 
-def native(linear, edit, gear, neural, compare, warnings):
+def native(linear, edit, gear, neural, compare, warnings, overlay=None):
     pixels = engine.render(linear, edit, lens=gear.optics, iso=gear.iso, neural=neural)
-    after, counts = inspect_pixels(pixels, *warnings)
+    context = (overlay, linear.shape, edit, gear.optics) if overlay else None
+    after, counts = inspect_pixels(pixels, *warnings, context)
     del pixels
     before = QImage()
     if compare:

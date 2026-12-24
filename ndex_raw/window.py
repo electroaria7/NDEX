@@ -25,6 +25,7 @@ from ndex_raw.canvas import Canvas, clamp, fit_crop
 from ndex_raw.engine import Edit
 from ndex_raw.equipment import Equipment
 from ndex_raw.grading import Grading
+from ndex_raw.local import Local
 from ndex_raw.inspect_detail import DetailDialog
 from ndex_raw.recipes import (
     camera_profile_path, equipment_default, initial_edit, profile_only, recipe_path, save_default, save_recipe,
@@ -83,7 +84,7 @@ class _Preview:
         self.key = self.corrected = None
         self.detail_key = self.filtered = None
 
-    def render(self, edit, compare, warnings=None):
+    def render(self, edit, compare, warnings=None, overlay=None):
         key = edit.lens_settings, edit.ai_denoise, edit.ai_amount if edit.ai_denoise else None
         if self.key != key:
             source = engine.source_pixels(self.pixels, edit, self.neural)
@@ -94,7 +95,7 @@ class _Preview:
             self.filtered = detail.apply(self.corrected, denoise=edit.standard_denoise, sharpen=edit.sharpen,
                                          noise=self.noise)
             self.detail_key = (edit.standard_denoise, edit.sharpen)
-        pixels = engine.render_corrected(self.filtered, edit)
+        pixels = engine.render_corrected(self.filtered, edit, lens=self.lens)
         before = QImage()
         if compare:
             # The unprocessed side keeps only the user's crop and angle.
@@ -102,7 +103,8 @@ class _Preview:
             before = engine.as_qimage(engine.render_corrected(self.pixels, original))
         if warnings is None:
             return engine.as_qimage(pixels), before
-        after, counts = inspection.inspect_pixels(pixels, *warnings)
+        context = (overlay, self.pixels.shape, edit, self.lens) if overlay else None
+        after, counts = inspection.inspect_pixels(pixels, *warnings, context)
         return after, before, counts
 
 
@@ -283,10 +285,12 @@ class Window(QMainWindow):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         right.addWidget(scroll, 1)
         self.tabs = QTabWidget()
-        self.tabs.addTab(self._adjustments(), _("Basic edits"))
-        self.tabs.addTab(self._crop_panel(), _("Crop & level"))
+        self.tabs.addTab(self._adjustments(), _("Basic"))
+        self.tabs.addTab(self._crop_panel(), _("Crop"))
         self.grading = Grading(self)
         self.tabs.addTab(self.grading, _("Color"))
+        self.local = Local(self)
+        self.tabs.addTab(self.local, _("Masks"))
         self.canvas.sampled.connect(self.sample)
         self.tabs.currentChanged.connect(self.change_mode)
         scroll.setWidget(self.tabs)
@@ -394,7 +398,7 @@ class Window(QMainWindow):
             (_("B&W"), Edit(saturation=-100, contrast=22)),
         ):
             button = _button(name, lambda checked, v=preset: self.commit(replace(
-                v, angle=self.edit.angle, crop=self.edit.crop,
+                v, angle=self.edit.angle, crop=self.edit.crop, masks=self.edit.masks,
                 distortion=self.edit.distortion, vignetting=self.edit.vignetting,
                 chromatic_aberration=self.edit.chromatic_aberration,
                 axial_aberration=self.edit.axial_aberration,
@@ -561,6 +565,7 @@ class Window(QMainWindow):
                 self.profile.addItem(_("Reference match"), "reference")
             self.profile.setCurrentIndex(self.profile.findData(self.edit.profile))
         self.grading.refresh()
+        self.local.refresh()
         self.canvas.crop = self.edit.crop
         self.canvas.update()
         for key, slider in self.sliders.items():
@@ -687,6 +692,7 @@ class Window(QMainWindow):
 
     def change_mode(self, index):
         self.grading.dropper.setChecked(False)
+        self.local.tool()
         if index == 1:
             self.zoom.setChecked(False)
         self.level.setChecked(False)
@@ -998,15 +1004,18 @@ class Window(QMainWindow):
     def _start_preview(self):
         edit = replace(self.edit, crop=Edit().crop) if self.canvas.cropping else self.edit
         warnings = self.show_dark.isChecked(), self.show_light.isChecked()
+        overlay = None
+        if self.canvas.tool and self.local.show_mask.isChecked() and edit.masks:
+            overlay = edit.masks[self.local.list.currentIndex()]
         if self.zoom.isChecked():
             if self.drag_start is not None:
                 return  # Coalesce slider input until release at native size.
             self.status.setText(_("Rendering full resolution…"))
             self._submit("preview", inspection.native, self.original, edit, self.equipment, self.neural,
-                         self.compare.isChecked(), warnings)
+                         self.compare.isChecked(), warnings, overlay)
             return
         preview = self.quick if self.drag_start is not None else self.small
-        self._submit("preview", preview.render, edit, self.compare.isChecked(), warnings)
+        self._submit("preview", preview.render, edit, self.compare.isChecked(), warnings, overlay)
 
     def _submit(self, kind, fn, *args):
         # A new load/export supersedes a running preview. The single worker runs
@@ -1162,7 +1171,7 @@ QComboBox QAbstractItemView { background: #26272c; selection-background-color: #
 QPushButton:disabled, QPushButton#primary:disabled, QFrame#panel QPushButton:disabled,
 QFrame#panel QLabel:disabled { color: #888990; background: #1c1d21; }
 QTabWidget::pane { border: none; }
-QTabBar::tab { padding: 9px 3px; width: 78px; color: #bcbfc8; background: #131417; }
+QTabBar::tab { padding: 9px 2px; width: 60px; color: #bcbfc8; background: #131417; }
 QTabBar::tab:selected { background: #34353b; color: #ff9362; font-weight: 650; }
 QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: #50535c; }
 QSlider::handle:horizontal { margin: -5px 0; width: 14px; border-radius: 7px; background: #f1f1f4; }

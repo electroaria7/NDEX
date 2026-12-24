@@ -114,6 +114,26 @@ class WindowTests(unittest.TestCase):
         self.assertTrue(w.canvas.cropping)
         self.settle()
 
+    def test_mask_draw_adjust_and_reopen(self):
+        w = self.w
+        w.tabs.setCurrentIndex(3)
+        self.settle()
+        w.canvas.drawn.emit("linear", ((.2, .1), (.5, .8)))
+        w.local.controls["exposure"][0].setValue(22)
+        self.settle()
+        self.assertEqual(w.edit.masks[0].exposure, 1.1)
+        w.next.click()
+        self.settle()
+        self.assertFalse(w.edit.masks)
+        w.prev.click()
+        self.settle()
+        self.assertEqual(w.edit.masks[0].exposure, 1.1)
+        w.local.remove.click()
+        self.assertFalse(w.edit.masks)
+        w.undo.click()
+        self.settle()
+        self.assertEqual(len(w.edit.masks), 1)
+
     def test_change_photo_undo_comparison_and_restore(self):
         w = self.w
         self.assertEqual(len(w.paths), 2)

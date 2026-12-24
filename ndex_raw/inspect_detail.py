@@ -16,7 +16,7 @@ class Pair(QWidget):
         super().__init__()
         self.original = original
         self.neural = neural
-        self.edit = replace(edit, crop=engine.Edit().crop, angle=0)
+        self.edit = replace(edit, crop=engine.Edit().crop, angle=0, masks=())
         self.amount = edit.ai_amount
         h, w = original.shape[:2]
         x, y, cw, ch = edit.crop

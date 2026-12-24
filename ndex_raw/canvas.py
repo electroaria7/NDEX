@@ -44,6 +44,7 @@ class Canvas(QWidget):
     levelled = Signal(float)
     sampled = Signal(float, float)
     sampling = False
+    drawn = Signal(str, tuple)
 
     def __init__(self):
         super().__init__()
@@ -54,6 +55,8 @@ class Canvas(QWidget):
         self.cropping = self.locked = self.leveling = False
         self.divider = .5
         self.native = False
+        self.stroke = []
+        self.tool = None
         self.pan = QPointF()
         self.panning = False
         self.anchor = None
@@ -132,6 +135,19 @@ class Canvas(QWidget):
                 p.fillRect(tag, QColor(15, 16, 20, 205))
                 p.setPen(Qt.white)
                 p.drawText(tag, Qt.AlignCenter, name)
+        if self.stroke:
+            p.setClipRect(box)
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setPen(QPen(QColor("#ff9b64"), 2))
+            first, last = self.stroke[0], self.stroke[-1]
+            if self.tool == "radial":
+                radius = math.hypot(last.x()-first.x(), last.y()-first.y())
+                p.drawEllipse(first, radius, radius)
+            elif self.tool == "linear":
+                p.drawLine(first, last)
+            else:
+                p.drawPolyline(self.stroke)
+            p.drawEllipse(first, 4, 4)
         p.end()
 
     def draw_crop(self, painter, box):
@@ -166,6 +182,10 @@ class Canvas(QWidget):
         pt = event.position()
         if not self.area().contains(pt):
             return
+        if self.tool and not (self.native and event.modifiers() & Qt.AltModifier):
+            self.stroke = [pt]
+            self.update()
+            return
         if self.sampling:
             box = self.area()
             self.sampled.emit((pt.x()-box.x())/box.width(), (pt.y()-box.y())/box.height())
@@ -183,9 +203,14 @@ class Canvas(QWidget):
 
     def mouseMoveEvent(self, event):
         pos = event.position()
+        if self.stroke:
+            if (pos-self.stroke[-1]).manhattanLength() >= 2:
+                self.stroke.append(pos)
+                self.update()
+            return
         if self.anchor is None:
             cursor = Qt.ArrowCursor
-            if self.sampling:
+            if self.sampling or self.tool:
                 cursor = Qt.CrossCursor
             elif self.native:
                 cursor = Qt.OpenHandCursor
@@ -216,6 +241,19 @@ class Canvas(QWidget):
         self.update()
 
     def mouseReleaseEvent(self, event):
+        if self.stroke:
+            self.mouseMoveEvent(event)
+            points, self.stroke = self.stroke, []
+            if self.tool != "brush":
+                if (points[-1]-points[0]).manhattanLength() < 4:
+                    self.update()
+                    return
+                points = [points[0], points[-1]]
+            box = self.area()
+            self.drawn.emit(self.tool, tuple((clamp((p.x()-box.x())/box.width()),
+                                              clamp((p.y()-box.y())/box.height())) for p in points))
+            self.update()
+            return
         if self.anchor is None:
             return
         self.mouseMoveEvent(event)

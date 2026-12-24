@@ -14,6 +14,7 @@ from ndex_common.locking import file_lock
 from ndex_common.jsonio import write_json_atomic
 from ndex_common.settings import data_dir
 from ndex_raw.engine import Edit
+from ndex_raw.masks import Mask
 from ndex_raw.equipment import Equipment
 from ndex_raw.profiles import Calibration
 
@@ -72,6 +73,12 @@ def _read_optional(path: Path) -> Edit | None:
 
 def parse_edit(values):
     values = dict(values)
+    if "masks" in values:
+        try:
+            values["masks"] = tuple(Mask(**dict(m, points=tuple(tuple(p) for p in m["points"])))
+                                    for m in values["masks"])
+        except (KeyError, TypeError) as exc:
+            raise ValueError(_("Invalid local mask.")) from exc
     if "curve" in values:
         values["curve"] = tuple(values["curve"])
     if "hsl" in values:

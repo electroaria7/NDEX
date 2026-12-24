@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import math
 import os
 import struct
 import tempfile
@@ -18,7 +17,7 @@ from PySide6.QtCore import QFile, QIODevice
 from PySide6.QtGui import QColorSpace, QImage
 
 from ndex_common.raw_formats import is_raw_path
-from ndex_raw import ai, color, detail, optics, profiles
+from ndex_raw import ai, color, detail, masks, optics, profiles
 from ndex_raw.equipment import Equipment
 
 
@@ -35,6 +34,7 @@ class Edit:
     saturation: int = 0
     curve: tuple = color.FLAT
     hsl: tuple = color.NO_MIX
+    masks: tuple[masks.Mask, ...] = ()
     angle: float = 0  # clockwise degrees
     crop: tuple[float, float, float, float] = (0, 0, 1, 1)  # normalized xywh
     profile: str = "neutral"
@@ -64,9 +64,11 @@ class Edit:
                 raise ValueError("Missing reference calibration")
         elif self.calibration is not None:
             raise ValueError("Unexpected reference calibration")
+        if not isinstance(self.masks, tuple) or not all(isinstance(m, masks.Mask) for m in self.masks):
+            raise ValueError("Invalid masks")
         color.validate(self.curve, self.hsl)
         for name, value in vars(self).items():
-            if name in ("crop", "profile", "calibration", "curve", "hsl"):
+            if name in ("crop", "profile", "calibration", "curve", "hsl", "masks"):
                 continue
             if name == "ai_amount":
                 if value is not None and (type(value) is not int or not 0 <= value <= 100):
@@ -151,20 +153,10 @@ def preview_source(linear: np.ndarray, max_edge: int = 1600) -> np.ndarray:
 
 
 def _geometry(linear: np.ndarray, edit: Edit) -> np.ndarray:
-    height, width = linear.shape[:2]
-    x, y, w, h = edit.crop
-    left, top = min(width - 1, round(x * width)), min(height - 1, round(y * height))
-    cw = min(width - left, max(1, round(w * width)))
-    ch = min(height - top, max(1, round(h * height)))
+    left, top, cw, ch, matrix = masks.geometry(linear.shape, edit)
     if not edit.angle:
         return linear[top:top + ch, left:left + cw]
 
-    a = math.radians(edit.angle)
-    scale = math.cos(a) + abs(math.sin(a)) * max(height / width, width / height)
-    c, s = math.cos(a) / scale, math.sin(a) / scale
-    dx, dy = left - width / 2, top - height / 2
-    # Pillow takes the inverse mapping from cropped output pixels to the source.
-    matrix = (c, s, width/2 + c*dx + s*dy, -s, c, height/2 - s*dx + c*dy)
     # Preserve floating point highlight headroom from the optical pass.
     result = np.empty((ch, cw, 3), dtype=linear.dtype)
     for i in range(3):
@@ -226,7 +218,7 @@ def sample_wb(linear, edit, lens, noise, neural, x, y):
 
 def render(linear: np.ndarray, edit: Edit, *, bits: int = 8, lens: optics.LensProfile = optics.LensProfile(),
            iso: int = 0, noise: detail.Noise | None = None, neural: ai.Result | None = None) -> np.ndarray:
-    return render_corrected(_corrected(linear, edit, lens, iso, noise, neural), edit, bits=bits)
+    return render_corrected(_corrected(linear, edit, lens, iso, noise, neural), edit, bits=bits, lens=lens)
 
 
 def _corrected(linear, edit, lens, iso, noise, neural):
@@ -237,14 +229,18 @@ def _corrected(linear, edit, lens, iso, noise, neural):
     return corrected
 
 
-def render_corrected(corrected: np.ndarray, edit: Edit, *, bits: int = 8) -> np.ndarray:
+def render_corrected(corrected: np.ndarray, edit: Edit, *, bits: int = 8,
+                     lens: optics.LensProfile = optics.LensProfile()) -> np.ndarray:
     """Bound float working memory even when exporting a large full-frame image."""
     if bits not in (8, 16):
         raise ValueError("Output depth must be 8 or 16")
     pixels = _geometry(corrected, edit)
     out = np.empty(pixels.shape, dtype=np.uint8 if bits == 8 else np.uint16)
     for y in range(0, len(pixels), 128):
-        block = _develop(pixels[y:y + 128].astype(np.float32), edit)
+        linear = pixels[y:y + 128].astype(np.float32)
+        if edit.masks:
+            masks.apply(linear, corrected.shape, edit, lens, y)
+        block = _develop(linear, edit)
         out[y:y + 128] = np.rint(block * ((1 << bits) - 1))
     return out
 

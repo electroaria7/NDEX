@@ -71,7 +71,7 @@ First launch of a one-file EXE can take a few seconds while it unpacks.
 | **NDEX One** | Camera/SD → date-folder library. Atomic copy, size/SHA-256 verify, hash duplicate skip |
 | **NDEX Image Manager** | JPG/RAW pair browse, Pick/stars, select backup, XMP export |
 | **NDEX Auto Selector** | Match select JPGs to RAW masters + XMP (can carry JPG star ratings) |
-| **NDEX RAW** | Decode sensor data, adjust light and color, straighten, crop, and export 16-bit PNG or 8-bit JPEG |
+| **NDEX RAW** | Filmstrip, edit sync, native pixel inspection, color and local masks, batch PNG/JPEG export |
 | **NDEX Frame** | Place finished Masters on a crop-free canvas and export color-managed Instagram JPEG/PNG/WebP |
 
 Supported RAW: CR3 · CR2 · CRW · ARW · SRF · SR2 · NEF · NRW · DNG (Auto Selector)  
@@ -97,7 +97,9 @@ Camera/SD ─▶ NDEX One ─▶ date library
 
 ## NDEX RAW
 
-Use **Open in NDEX RAW** after extraction to open the work folder. Previews and full-resolution exports share one linear RGB development pipeline. Edits are saved locally and leave RAW files and XMP sidecars intact. **Save PNG and open in Frame** sends the current master to Frame. The Korean guide is in `ndex_raw/README.md` in the source tree and `Docs/NDEX_RAW.md` in the preview.
+Use **Open in NDEX RAW** after extraction to open the work folder. Previews and full-resolution exports share one linear RGB development pipeline. Edits are saved locally and leave RAW files and XMP sidecars intact. Identical copies share an edit by content. Open previously edited files in their original location once before moving them.
+
+Filter the filmstrip by XMP rating and use Ctrl or Shift to select photos for sync. Inspect native pixels and the RGB histogram, then refine color or paint local masks. **Batch export** saves selected or all photos as 16-bit PNG or JPEG and can send completed PNGs to Frame together. The CLI equivalent is `python -m ndex_raw --source INPUT --batch OUTPUT --frame`. The Korean guide is in `ndex_raw/README.md` in the source tree and `Docs/NDEX_RAW.md` in the preview.
 
 ## NDEX Frame
 

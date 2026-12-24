@@ -112,7 +112,7 @@
   "Backup result: copied={copied}, verified={verified}, verification_failed={verification_failed}, skipped={skipped}, overwritten={overwritten}, errors={errors}, cancelled={cancelled}": "",
   "Backup result: {copied} of {total} copied": "",
   "Backup: {value}": "",
-  "Basic": "",
+  "Basic": "기본 보정",
   "Basic edits": "기본 보정",
   "Before": "보정 전",
   "Before / after": "전후 비교",
@@ -1111,5 +1111,17 @@
   "My presets": "내 프리셋",
   "Save preset…": "프리셋 저장…",
   "Preset name": "프리셋 이름",
-  "Wait for the preview and sample again.": "미리보기가 끝나면 다시 선택하세요."
+  "Wait for the preview and sample again.": "미리보기가 끝나면 다시 선택하세요.",
+  "Crop": "크롭",
+  "Masks": "마스크",
+  "Invalid local mask.": "잘못된 부분 보정 마스크입니다.",
+  "Linear gradient": "선형 그라데이션",
+  "Radial gradient": "원형 그라데이션",
+  "Brush": "브러시",
+  "Drag on the photo to add a mask. Hold Alt to pan at 100%.": "사진을 끌어 마스크를 추가하세요. 100%에서는 Alt를 누르고 끌어 이동합니다.",
+  "No masks": "마스크 없음",
+  "Overlay": "영역 보기",
+  "Delete mask": "마스크 삭제",
+  "Feather": "가장자리",
+  "Brush size": "브러시 크기"
 }

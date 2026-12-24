@@ -71,7 +71,7 @@ one-file EXE는 처음 실행 시 압축 해제 때문에 몇 초 걸릴 수 있
 | **NDEX One** | 카메라/SD 카드 → 날짜 구조 백업. 원자적 복사, size/SHA-256 검증, 해시 기반 중복 스킵 |
 | **NDEX Image Manager** | JPG/RAW 페어 브라우징, Pick/별점, 셀렉 백업, XMP export |
 | **NDEX Auto Selector** | 셀렉 JPG로 RAW 원본 매칭·복제 + XMP 표시 (JPG 별점 승계 지원) |
-| **NDEX RAW** | 센서 데이터 직접 디코딩, 빛과 색상 보정, 수평 맞추기, 크롭, 16비트 PNG 및 8비트 JPEG 출력 |
+| **NDEX RAW** | 필름스트립·보정 동기화, 100% 검사, 톤·색상·마스크 편집, PNG/JPEG 일괄 출력 |
 | **NDEX Frame** | 완성된 Master를 자르지 않고 캔버스에 배치하고, 색 관리된 Instagram용 JPEG/PNG/WebP를 내보냄 |
 
 지원 RAW: CR3 · CR2 · CRW · ARW · SRF · SR2 · NEF · NRW · DNG (Auto Selector)  
@@ -97,7 +97,9 @@ Camera/SD ─▶ NDEX One ─▶ 날짜 백업 라이브러리
 
 ## NDEX RAW
 
-Auto Selector에서 **NDEX RAW에서 열기**를 누르면 추출 폴더를 엽니다. RAW에서 만든 선형 RGB를 미리보기와 원본 해상도 출력에 함께 사용합니다. 보정값은 PC에 따로 저장되고 원본과 XMP는 유지됩니다. **PNG 저장 후 프레임으로 이동**으로 보정본 한 장을 Frame에 전달합니다. 자세한 사용법은 소스의 `ndex_raw/README.md` 또는 미리보기의 `Docs/NDEX_RAW.md`에 있습니다.
+Auto Selector에서 **NDEX RAW에서 열기**를 누르면 추출 폴더를 엽니다. RAW에서 만든 선형 RGB를 미리보기와 원본 해상도 출력에 함께 사용합니다. 보정값은 PC에 따로 저장되고 원본과 XMP는 유지됩니다. 보정은 파일 내용으로 식별하므로 같은 파일을 복제하면 보정도 공유합니다. 기존 사진은 이동 전 원래 위치에서 한 번 열어 주세요.
+
+필름스트립에서 XMP 별점을 필터링하고 Ctrl·Shift로 여러 장을 선택해 보정을 동기화하세요. 100% 보기와 히스토그램으로 결과를 확인하고 색상 탭과 마스크 탭에서 조절할 수 있습니다. **일괄 내보내기**에서 선택한 사진 또는 전체를 16비트 PNG나 JPEG로 저장하고 완성된 PNG들을 Frame에 전달할 수 있습니다. 명령줄 예시는 `python -m ndex_raw --source INPUT --batch OUTPUT --frame`입니다. 자세한 사용법은 소스의 `ndex_raw/README.md` 또는 미리보기의 `Docs/NDEX_RAW.md`에 있습니다.
 
 ## NDEX Frame
 
