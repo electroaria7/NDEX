@@ -78,6 +78,7 @@ from ndex_frame.ui.presets_manager import PresetsManagerDialog
 from ndex_frame.ui.preview_widget import PreviewWidget
 from ndex_frame.ui.profile_dialog import OutputProfileDialog
 from ndex_frame.ui.thumbnail_loader import THUMBNAIL_SIZE, ThumbnailLoader
+from ndex_common import performance
 from ndex_frame.ui.workspace import WorkspaceController
 
 
@@ -117,8 +118,10 @@ class MainWindow(QMainWindow):
         self._item_by_path: dict[Path, QListWidgetItem] = {}
         ratio = QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 1.0
         self.thumbnail_loader = ThumbnailLoader(
-            thumbnail_cache or ThumbnailCache(controller.preview_cache.root / "thumbs"),
-            device_pixel_ratio=ratio,
+            thumbnail_cache or ThumbnailCache(controller.preview_cache.root / "thumbs",
+                                              managed=getattr(controller.preview_cache, "managed", False)),
+            device_pixel_ratio=ratio * (2 if performance.current.fine else 1),
+            workers=performance.current.thumbnail_workers,
             parent=self,
         )
         self._thumbnail_placeholder = self._make_thumbnail_placeholder()
@@ -507,6 +510,7 @@ class MainWindow(QMainWindow):
         self.thumbnail_view.currentItemChanged.connect(self._thumbnail_selected)
         self.thumbnail_view.verticalScrollBar().valueChanged.connect(self._schedule_thumbnails)
         self.thumbnail_loader.thumbnailReady.connect(self._thumbnail_ready)
+        self.thumbnail_loader.evicted.connect(self._thumbnail_evicted)
         self.scale_slider.valueChanged.connect(self.scale_spin.setValue)
         self.scale_spin.valueChanged.connect(self.scale_slider.setValue)
         self.scale_spin.valueChanged.connect(self._framing_controls_changed)
@@ -882,7 +886,7 @@ class MainWindow(QMainWindow):
         self._schedule_thumbnails()
 
     def _make_thumbnail_placeholder(self) -> QIcon:
-        ratio = self.thumbnail_loader.ratio
+        ratio = self.devicePixelRatioF()
         side = round(THUMBNAIL_SIZE * ratio)
         pixmap = QPixmap(side, side)
         pixmap.fill(Qt.GlobalColor.transparent)
@@ -934,7 +938,13 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def load_visible_thumbnails(self) -> None:
-        self.thumbnail_loader.request(self.visible_thumbnail_paths())
+        self.thumbnail_loader.request(self.visible_thumbnail_paths(8 if performance.current.prefetch else 0))
+
+    @Slot(object)
+    def _thumbnail_evicted(self, path: Path) -> None:
+        item = self._item_by_path.get(path)
+        if item is not None:
+            item.setIcon(self._thumbnail_placeholder)
 
     @Slot(object)
     def _thumbnail_ready(self, path: Path) -> None:

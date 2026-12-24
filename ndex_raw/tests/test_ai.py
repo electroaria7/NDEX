@@ -21,6 +21,16 @@ from ndex_raw.window import _Preview
 
 
 class AITests(unittest.TestCase):
+    def test_explicit_device_setting_does_not_retry_on_another_device(self):
+        from ndex_common import performance
+        for device in ("CPU", "GPU"):
+            with patch.object(performance, "current", replace(performance.current, device=device)), \
+                    patch.object(ai, "_compile", side_effect=RuntimeError("unavailable")) as compile_model, \
+                    rawpy.imread(str(self.source)) as raw:
+                with self.assertRaises(RuntimeError):
+                    ai.apply(raw, 6400)
+                compile_model.assert_called_once_with(device)
+
     def setUp(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)

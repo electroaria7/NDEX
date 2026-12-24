@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-**공개 베타 · 0.9.7**
+**0.9.8 베타 · 개발 버전**
 
 사진 작업 흐름(백업 → 선별 → 원본 추출 → RAW 편집 → 프레임·내보내기)을 위한 Windows·Linux 데스크톱 유틸리티입니다.
 
@@ -12,31 +12,31 @@
 
 ## 공개 베타
 
-- 현재 버전: **0.9.7 Beta**. Windows: `NDEX_v0.9.7.zip` (포터블), `NDEX_Setup_0.9.7.exe` (설치본). Linux(실험적, 64비트): `NDEX_v0.9.7-linux-x86_64.tar.gz`. [0.9.7 Beta 릴리스](https://github.com/electroaria7/NDEX/releases/tag/v0.9.7)에서 받을 수 있습니다.
+- 0.9.8 패키지는 Windows 설치본, 포터블 ZIP, 실험적 Linux x86-64 압축 파일로 구성됩니다. [공개 릴리스 목록](https://github.com/electroaria7/NDEX/releases)
 - GitHub 태그 `v1.0.0` / `v1.0.1`은 같은 베타 줄에 안정 버전 번호를 붙인 기록입니다. `v0.9.6`을 포함한 과거 다운로드는 별도로 유지합니다.
-- 이미 `NDEX_Setup_1.0.1.exe`를 설치했다면 `0.9.7`을 설치하기 전에 제거하세요. Windows는 `0.9.7`을 `1.0.1`보다 낮은 버전으로 봅니다.
-- 변경점: [한국어 패치노트](docs/obsidian/NDEX/17_0.9.7_패치노트_2026-12-24.md) · [전체 버전 기록](PATCH_NOTES.md).
+- 이미 `NDEX_Setup_1.0.1.exe`를 설치했다면 `0.9.8`을 설치하기 전에 제거하세요. Windows는 `0.9.8`을 `1.0.1`보다 낮은 버전으로 봅니다.
+- [버전별 변경 기록](PATCH_NOTES.md)
 
 ## 빠른 시작
 
-**0.9.7 주요 변경**
+**0.9.8 주요 변경**
 
-- **NDEX RAW**가 4단계로 추가되었습니다. 밝기·색상·곡선·HSL·마스크로 RAW를 보정하고 렌즈 자동 교정과 AI 노이즈 제거를 사용할 수 있습니다. 여러 장에 보정을 동기화하고 16비트 PNG나 JPEG로 일괄 출력합니다.
-- 작업 흐름이 5단계가 되었고, RAW 결과물을 Frame으로 바로 보낼 수 있습니다.
-- **Linux(실험적):** 앱 6개를 한 폴더에서 실행할 수 있습니다.
+- 런처 하단 **설정**에서 언어와 성능을 관리합니다. 한국어와 영어를 지원하며 변경한 언어는 런처에 즉시 적용됩니다. 다른 앱은 다시 열어 주세요.
+- **자동**은 CPU와 메모리에 따라 절전·균형·고성능 중 하나를 선택합니다. RAW 디테일 처리와 CPU 기반 AI 추론의 스레드 수, AI 장치, RAW와 Frame의 미리보기 크기를 따로 지정할 수 있습니다. AI 장치를 자동으로 두면 GPU를 사용할 수 없을 때 CPU로 전환합니다.
+- Image Manager, RAW, Frame의 썸네일 화질과 앱별 메모리 한도를 설정할 수 있습니다. Frame의 캐시 폴더와 용량 한도는 **저장 공간 및 진단**에서 변경합니다. 캐시를 비워도 선별 기록과 원본은 유지됩니다. 위치를 옮길 때 이전 캐시는 자동으로 삭제되지 않습니다.
 
-NDEX RAW 화면은 한국어로 표시됩니다. 다른 앱은 일부 문구만 한국어이고 나머지는 영어로 표시됩니다. Lightroom 연동, 배율이 다른 다중 모니터, 대량 RAW·SD카드 작업은 아직 검증하지 않았습니다. [배포 검증 기록](docs/Release_Validation_0.9.7.md)과 [통합 로드맵](https://github.com/electroaria7/NDEX/blob/main/docs/obsidian/NDEX/Roadmap.md)을 참고하세요.
+Linux는 실험적 지원입니다. 실제 데스크톱과 SD 카드 작업은 추가 검증이 필요합니다.
 
 취소는 현재 파일의 복사·검증·렌더링 또는 현재 메타데이터 묶음 처리가 끝난 뒤 적용합니다. One 분석 중 닫기를 요청하면 분석 완료를 기다립니다.
 
 **Windows 패키지 (권장)**
 
-1. [0.9.7 Beta 릴리스](https://github.com/electroaria7/NDEX/releases/tag/v0.9.7)에서 `NDEX_v0.9.7.zip`을 받습니다.
+1. Windows 포터블 패키지 `NDEX_v0.9.8.zip`을 준비합니다.
 2. 압축을 풉니다. `Apps\` 폴더는 그대로 둡니다.
 3. `NDEX_Launcher.exe`를 더블클릭합니다.
 4. 카드 순서대로 진행합니다: **1. Backup** → **2. Select & Rate** → **3. Extract** → **4. Develop RAW** → **5. Frame & Export**.
 
-**설치본 (`NDEX_Setup_0.9.7.exe`)**
+**설치본 (`NDEX_Setup_0.9.8.exe`)**
 
 1. 설치 프로그램을 실행합니다. 확인한 64비트 Windows의 기본 경로는 `C:\Program Files (x86)\NDEX`이며, 설치 중 다른 폴더를 선택할 수 있습니다.
 2. 시작 메뉴 또는 바탕화면의 **NDEX Launcher**를 엽니다.
@@ -49,8 +49,8 @@ glibc 2.35 이상인 64비트 x86 배포판용입니다(Ubuntu 22.04 이후 등)
 1. 압축을 풀고 Launcher를 실행합니다.
 
    ```bash
-   tar xzf NDEX_v0.9.7-linux-x86_64.tar.gz
-   ./NDEX_v0.9.7-linux-x86_64/NDEX_Launcher
+   tar xzf NDEX_v0.9.8-linux-x86_64.tar.gz
+   ./NDEX_v0.9.8-linux-x86_64/NDEX_Launcher
    ```
 
 2. 앱들이 `_internal`을 함께 사용하므로 폴더를 나누지 마세요.
@@ -128,7 +128,7 @@ Frame 데이터: `%LOCALAPPDATA%\NDEX\Frame\`
 ## 패키지 구성
 
 ```
-NDEX_v0.9.7\                  설치 위치: C:\Program Files\NDEX\
+NDEX_v0.9.8\                  설치 위치: C:\Program Files\NDEX\
   NDEX_Launcher.exe           여기서 시작
   SHA256SUMS.txt
   Apps\
@@ -161,7 +161,7 @@ powershell -ExecutionPolicy Bypass -File .\build_all.ps1
 powershell -ExecutionPolicy Bypass -File .\build_all.ps1 -Installer
 ```
 
-결과: `release\NDEX_v0.9.7\` (포터블)과 `release\NDEX_Setup_0.9.7.exe`.
+결과: `release\NDEX_v0.9.8\` (포터블)과 `release\NDEX_Setup_0.9.8.exe`.
 
 Linux 패키지는 `build/linux/Dockerfile` 컨테이너에서 만듭니다. CI도 PR마다 같은 방식으로 빌드합니다.
 

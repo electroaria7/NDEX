@@ -121,6 +121,32 @@ class ThumbnailWindowTests(unittest.TestCase):
         self.assertEqual(loader.wanted, {paths[0]})
         self.assertTrue(_wait_until(lambda: loader.pixmap_for(paths[0]) is not None))
 
+    def test_memory_budget_releases_list_icons_and_high_quality_respects_prefetch(self):
+        from dataclasses import replace
+        from ndex_common import performance
+        from PySide6.QtGui import QImage
+
+        profile = replace(performance.current, fine=True, prefetch=False, memory_bytes=10000, edge=1024)
+        with patch.object(performance, "current", profile):
+            window = MainWindow(self.controller, preset_store=self.store)
+            self.addCleanup(window.teardown)
+            self.state.replace_sources(self._photos(5))
+            window.refresh_thumbnails()
+            loader = window.thumbnail_loader
+            self.assertGreaterEqual(loader.edge, 144)
+            first, second = [s.path for s in self.state.sources[:2]]
+            image = QImage(48, 48, QImage.Format.Format_RGB32)
+            image.fill(0)
+            loader._finished(first, None, image, False)
+            loader._finished(second, None, image, False)
+            self.assertIsNone(loader.pixmap_for(first))
+            self.assertEqual(window._item_by_path[first].icon().cacheKey(), window._thumbnail_placeholder.cacheKey())
+            with patch.object(loader, "request") as request:
+                window.load_visible_thumbnails()
+                request.assert_called_once_with(window.visible_thumbnail_paths(0))
+            self.controller.request_preview(second)
+            self.assertEqual(self.controller._requested_preview_key[1], 1024)
+
     def test_toolbar_fits_at_minimum_width(self) -> None:
         window = MainWindow(self.controller, preset_store=self.store)
         self.addCleanup(window.teardown)

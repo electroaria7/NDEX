@@ -1,5 +1,5 @@
 """Small, read-only catalogue. One outstanding worker request, visible photos first."""
-from collections import deque
+from collections import OrderedDict, deque
 from xml.etree import ElementTree
 
 import rawpy
@@ -7,7 +7,7 @@ from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QImage, QPixmap, QTransform
 from PySide6.QtWidgets import QListWidget, QListWidgetItem
 
-from ndex_common import xmp
+from ndex_common import performance, xmp
 from ndex_common.i18n import _
 from ndex_raw import engine, recipes
 
@@ -50,7 +50,8 @@ def thumbnail(path):
                     image = image.transformed(QTransform().rotate(angle))
     except Exception:
         pass  # Thumbnail failure must not prevent opening the original.
-    return recipe, image.scaled(156, 100, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    factor = 2 if performance.current.fine else 1
+    return recipe, image.scaled(156*factor, 100*factor, Qt.KeepAspectRatio, Qt.SmoothTransformation)
 
 
 class Filmstrip(QListWidget):
@@ -94,6 +95,8 @@ class Filmstrip(QListWidget):
         self.clear()
         self.paths = paths
         self.loaded = {}
+        self.icons = OrderedDict()
+        self.icon_bytes = 0
         self.ratings = {}
         self.waiting = deque(range(len(paths)))
         for n, path in enumerate(paths):
@@ -146,7 +149,15 @@ class Filmstrip(QListWidget):
                         recipe, image = future.result()
                         self.loaded[n] = recipe
                         if not image.isNull():
-                            self.item(n).setIcon(QIcon(QPixmap.fromImage(image)))
+                            pixmap = QPixmap.fromImage(image)
+                            self.item(n).setIcon(QIcon(pixmap))
+                            self.icons[n] = pixmap.width() * pixmap.height() * 4
+                            self.icon_bytes += self.icons[n]
+                            while self.icon_bytes > performance.current.memory_bytes and len(self.icons) > 1:
+                                old, size = self.icons.popitem(last=False)
+                                self.icon_bytes -= size
+                                self.item(old).setIcon(QIcon())
+                                self.loaded.pop(old, None)
                     self.refresh(n)
         if self.window.task and self.window.task[0] != "preview":
             return
@@ -154,7 +165,10 @@ class Filmstrip(QListWidget):
         # Grid cells have fixed widths, including when a rating filter hides rows.
         left = self.horizontalScrollBar().value() // self.gridSize().width()
         visible = self.viewport().width() // self.gridSize().width() + 2
-        for n in self.visible_rows[left:left+visible]:
+        margin = 2 if performance.current.prefetch else 0
+        for n in self.visible_rows[max(0, left-margin):left+visible+margin]:
+            if n in self.icons:
+                self.icons.move_to_end(n)
             if n in self.ratings and n not in self.loaded:
                 self.job = self.paths, [n], "thumb", submit(thumbnail, self.paths[n])
                 return

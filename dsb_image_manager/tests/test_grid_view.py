@@ -587,7 +587,7 @@ class LocalizationTests(unittest.TestCase):
             self.assertEqual(tk_app.value_for(files, "쌍"), "paired")
             self.assertEqual(tk_app.label_for(files, "paired"), "쌍")
             self.assertEqual(tk_app.pick_label("Pick"), "선택")
-            self.assertEqual(tk_app.pick_label("Reject"), "Reject")  # untranslated -> English fallback
+            self.assertEqual(tk_app.pick_label("Reject"), "제외")  # falls back to bundled Korean
             self.assertEqual([k for k, _ in tk_app.pick_filter_options()], ["all", "Unrated", "Pick", "Maybe", "Reject"])
 
     def test_counts_and_sentences_use_placeholders_and_plural_forms(self):
@@ -616,6 +616,10 @@ class LocalizationTests(unittest.TestCase):
         self.assertEqual(app.mark_buttons["Reject"].cget("text"), "제외")
         self.assertEqual(app.export_button.cget("text"), "내보내기…")
         self.assertEqual(app.tree.heading("name")["text"], "파일")
+        from tkinter import font as tkfont
+        combo = app.pick_filter_widget
+        font = tkfont.Font(app, font=combo.cget("font"))
+        self.assertGreaterEqual(int(combo.cget("width")) * font.measure("0"), font.measure(combo.get()))
         menubar = app.nametowidget(app.cget("menu"))
         labels = [menubar.entrycget(i, "label") for i in range(menubar.index("end") + 1)
                   if menubar.type(i) == "cascade"]

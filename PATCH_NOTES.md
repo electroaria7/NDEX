@@ -1,5 +1,12 @@
 # NDEX Patch Notes
 
+## 0.9.8 Beta — 2026-12-24
+
+- All six apps now ship complete Korean message catalogs, including count-dependent messages. Launcher switches languages immediately and restores the previous choice when a save fails. Restart other running apps to pick up changes.
+- Open Settings in Launcher to choose Auto, Power saving, Balanced or High performance. Auto uses logical CPU count and installed RAM. Override the RAW processing thread count, AI denoise device, preview size, thumbnail memory budget and preloading. Auto tries GPU first and falls back to CPU. GPU only reports an error if unavailable.
+- Rapid Frame navigation waits for the selection to settle before decoding. Errors from older selections are ignored. Frame prunes generated cache images periodically and can clear them from Settings. Image Manager catalogs and ratings are outside this operation.
+- RAW exports remain sequential. Preview size does not change output dimensions or the stored edit recipe.
+
 ## 0.9.7 Beta — 2026-12-24
 
 This update adds NDEX RAW, a RAW editor that fits between extraction and framing, and the first Linux package.

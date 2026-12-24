@@ -48,6 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    from ndex_common import performance
+    performance.initialize()
     i18n.init("image_manager")
     install_crash_logging("NDEX Image Manager")
     args = build_parser().parse_args()

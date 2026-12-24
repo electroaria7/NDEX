@@ -153,6 +153,31 @@ class WorkspaceStateTests(unittest.TestCase):
         controller._fail_job(preview, "Unreadable preview")
         self.assertTrue(busy[-1])
 
+    def test_navigation_coalesces_and_suppresses_old_errors(self):
+        from PySide6.QtWidgets import QApplication
+        from PySide6.QtTest import QTest
+
+        app = QApplication.instance() or QApplication([])
+        pool = _QueuedPool()
+        controller = WorkspaceController(self.workspace, thread_pool=pool)
+        errors = []
+        controller.errorOccurred.connect(errors.append)
+        controller.request_preview(self.first_path)
+        for i in range(20):
+            controller.select(self.workspace.sources[i % 2].path)
+        self.assertTrue(pool.jobs[0].cancel.is_cancelled())
+        with patch.object(controller.preview_cache, "get_or_create") as decode:
+            pool.jobs[0].run()
+            decode.assert_not_called()
+        controller._fail_job(pool.jobs[0], "stale")
+        self.assertEqual(errors, [])
+        self.assertEqual(len(pool.jobs), 1)
+        QTest.qWait(120)
+        self.assertEqual(len(pool.jobs), 2)
+        self.assertEqual(pool.jobs[-1].source.path, self.second_path)
+        controller._fail_job(pool.jobs[-1], "current")
+        self.assertEqual(errors, ["current"])
+
     def test_old_import_finishing_last_cannot_overwrite_new_sources(self) -> None:
         pool = _QueuedPool()
         controller = WorkspaceController(self.workspace, thread_pool=pool, settings_writer=lambda *_: None)

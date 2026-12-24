@@ -10,11 +10,17 @@ from unittest.mock import patch
 from PIL import Image, ImageCms
 
 from ndex_frame.main import build_parser, main
+from ndex_common import i18n, performance
 from ndex_frame.services.export_job import ExportItemResult, ExportResult
 
 
 COPYRIGHT_TAG = 33432
 GPS_TAG = 34853
+
+
+def setUpModule():
+    unittest.addModuleCleanup(i18n.init, "test", i18n.current_language())
+    unittest.addModuleCleanup(setattr, performance, "current", performance.current)
 
 
 class SmokeExportTests(unittest.TestCase):

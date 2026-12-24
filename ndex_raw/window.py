@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QMenu, QPushButton, QScrollArea, QSizePolicy, QSlider, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from ndex_common import session, workflow
+from ndex_common import performance, session, workflow
 from ndex_common.branding import APP_ICON_64, get_branding_asset_path
 from ndex_common.i18n import _
 from ndex_common.launch import launch_app
@@ -42,7 +42,7 @@ def _load(path):
     original, equipment = engine.decode_photo(path)
     if recipe_path(path) != recipe:
         raise OSError(_("The RAW changed while decoding. Please reopen it."))
-    small = engine.preview_source(original)
+    small = engine.preview_source(original, performance.current.edge)
     noise = detail.measure(original, equipment.iso)
 
     def preview(pixels):
@@ -58,7 +58,7 @@ def _load_ai(path, identity, iso, progress):
     result = engine.decode_ai(path, iso, progress)
     if recipe_path(path) != identity:
         raise OSError(_("The RAW changed while decoding. Please reopen it."))
-    small = replace(result, pixels=engine.preview_source(result.pixels))
+    small = replace(result, pixels=engine.preview_source(result.pixels, performance.current.edge))
     return result, small, replace(result, pixels=engine.preview_source(small.pixels, 800))
 
 

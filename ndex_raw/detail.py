@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from ndex_common import performance
 from dataclasses import dataclass
 import math
 
@@ -172,6 +173,6 @@ def apply(pixels: np.ndarray, *, denoise: bool, sharpen: bool, noise: Noise) -> 
         for tile in tiles:
             process(tile)
     else:
-        with ThreadPoolExecutor(max_workers=4, thread_name_prefix="detail") as pool:
+        with ThreadPoolExecutor(max_workers=performance.current.threads, thread_name_prefix="detail") as pool:
             list(pool.map(process, tiles))
     return out

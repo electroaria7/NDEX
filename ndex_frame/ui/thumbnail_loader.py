@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
 from PySide6.QtGui import QImage, QPixmap
 
 from ndex_frame.services.thumbnails import ThumbnailCache
+from ndex_common import performance
 
 THUMBNAIL_SIZE = 72  # logical pixels; DPI scaling is applied on top
 MEMORY_LIMIT = 600
@@ -59,6 +60,7 @@ class _ThumbnailRunnable(QRunnable):
 
 class ThumbnailLoader(QObject):
     thumbnailReady = Signal(object)
+    evicted = Signal(object)
 
     def __init__(
         self,
@@ -79,6 +81,7 @@ class ThumbnailLoader(QObject):
         self._pending: set[Path] = set()
         self._failed: dict[Path, tuple[int, int] | None] = {}
         self._memory: OrderedDict[Path, tuple[tuple[int, int] | None, QPixmap]] = OrderedDict()
+        self._memory_bytes = 0
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(max(1, workers))
         self.signals = _Signals(self)
@@ -119,11 +122,22 @@ class ThumbnailLoader(QObject):
             return
         pixmap = QPixmap.fromImage(image)
         pixmap.setDevicePixelRatio(self.ratio)
+        old = self._memory.pop(path, None)
+        if old:
+            self._memory_bytes -= self._pixmap_bytes(old[1])
         self._memory[path] = (signature, pixmap)
+        self._memory_bytes += self._pixmap_bytes(pixmap)
         self._memory.move_to_end(path)
-        while len(self._memory) > MEMORY_LIMIT:
-            self._memory.popitem(last=False)
+        while len(self._memory) > 1 and (len(self._memory) > MEMORY_LIMIT
+                                       or self._memory_bytes > performance.current.memory_bytes):
+            removed, (_, previous) = self._memory.popitem(last=False)
+            self._memory_bytes -= self._pixmap_bytes(previous)
+            self.evicted.emit(removed)
         self.thumbnailReady.emit(path)
+
+    @staticmethod
+    def _pixmap_bytes(pixmap: QPixmap) -> int:
+        return pixmap.width() * pixmap.height() * ((pixmap.depth() + 7) // 8)
 
     def shutdown(self) -> None:
         """Drop queued work and wait for the (short) jobs already running."""
