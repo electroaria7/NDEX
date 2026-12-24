@@ -112,7 +112,7 @@
   "Backup result: copied={copied}, verified={verified}, verification_failed={verification_failed}, skipped={skipped}, overwritten={overwritten}, errors={errors}, cancelled={cancelled}": "",
   "Backup result: {copied} of {total} copied": "",
   "Backup: {value}": "",
-  "Basic": "기본 보정",
+  "Basic": "",
   "Basic edits": "기본 보정",
   "Before": "보정 전",
   "Before / after": "전후 비교",

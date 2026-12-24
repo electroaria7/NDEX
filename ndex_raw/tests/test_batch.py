@@ -87,6 +87,30 @@ class BatchTests(unittest.TestCase):
         self.assertTrue(manifest.load_manifest(result.manifest)["context"]["cancelled"])
         launch.assert_not_called()
 
+    def test_explicit_missing_input_is_reported(self):
+        missing = self.root / "gone.nef"
+        self.assertEqual(main([str(missing), str(self.paths[1]), "--batch", str(self.root)]), 1)
+        self.assertTrue((self.root / "two_NDEX.png").exists())
+
+    def test_handoff_keeps_all_inputs_beyond_history_limit(self):
+        paths = [self.root / f"{i}.png" for i in range(503)]
+        with patch("ndex_raw.batch.launch_app", return_value=True) as launch:
+            self.assertTrue(batch.open_frame(paths))
+        handoff = manifest.load_manifest(Path(launch.call_args.args[1][-1]))
+        self.assertEqual([item["path"] for item in handoff["items"]], list(map(str, paths)))
+
+    def test_ai_and_defaults_per_photo(self):
+        gear = engine.read_equipment(self.paths[0])
+        recipes.save_default(gear.camera_key, Edit(profile="standard"))
+        recipes.save_recipe(recipes.recipe_path(self.paths[0]), Edit(ai_denoise=True, ai_amount=32))
+        with patch.object(engine, "decode_ai", wraps=engine.decode_ai) as ai, \
+                patch.object(engine, "export", wraps=engine.export) as export:
+            report = batch.run(self.paths, batch.Options(self.root))
+        self.assertEqual(report.errors, [])
+        self.assertEqual(ai.call_count, 1)
+        self.assertEqual(export.call_args_list[0].args[1], Edit(ai_denoise=True, ai_amount=32))
+        self.assertEqual(export.call_args_list[1].args[1], Edit(profile="standard"))
+
     def test_xmp_and_cli(self):
         sidecar = xmp.write_xmp_sidecar(self.paths[0], rating=4, keywords=["NDEX Pick"])
         before = sidecar.read_bytes()

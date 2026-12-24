@@ -285,7 +285,7 @@ class Window(QMainWindow):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         right.addWidget(scroll, 1)
         self.tabs = QTabWidget()
-        self.tabs.addTab(self._adjustments(), _("Basic"))
+        self.tabs.addTab(self._adjustments(), _("Basic edits"))
         self.tabs.addTab(self._crop_panel(), _("Crop"))
         self.grading = Grading(self)
         self.tabs.addTab(self.grading, _("Color"))

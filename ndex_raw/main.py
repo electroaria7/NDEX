@@ -56,7 +56,7 @@ def main(argv=None) -> int:
         parser.error("Rendering overrides require --export")
     if args.batch:
         try:
-            photos = batch.sources(paths)
+            photos = batch.sources(paths, explicit=True)
             if not photos:
                 parser.error("No supported RAW files")
             options = batch.Options(args.batch, args.format or "png", 97 if args.quality is None else args.quality,

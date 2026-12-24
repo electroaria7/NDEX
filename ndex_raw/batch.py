@@ -11,9 +11,13 @@ from ndex_common.raw_formats import is_raw_path
 from ndex_raw import engine, recipes
 
 
-def sources(paths):
+def sources(paths, *, explicit=False):
     found = {}
     for path in paths:
+        if explicit and not path.is_dir() and is_raw_path(path):
+            # A missing explicit input must appear in the failure manifest.
+            found[path.resolve()] = None
+            continue
         for item in sorted(path.iterdir()) if path.is_dir() else [path]:
             if is_raw_path(item) and item.is_file():
                 found[item.resolve()] = None

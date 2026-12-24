@@ -4,7 +4,7 @@ from xml.etree import ElementTree
 
 import rawpy
 from PySide6.QtCore import QSize, Qt, QTimer
-from PySide6.QtGui import QIcon, QImage, QPixmap
+from PySide6.QtGui import QIcon, QImage, QPixmap, QTransform
 from PySide6.QtWidgets import QListWidget, QListWidgetItem
 
 from ndex_common import xmp
@@ -43,6 +43,11 @@ def thumbnail(path):
                 pass
             if image.isNull():
                 image = engine.as_qimage(raw.postprocess(half_size=True, use_camera_wb=True))
+            else:
+                angle = {3: 180, 5: -90, 6: 90}.get(raw.sizes.flip, 0)
+                sideways = (image.width() > image.height()) == (raw.sizes.width > raw.sizes.height)
+                if angle and (angle == 180 or sideways):
+                    image = image.transformed(QTransform().rotate(angle))
     except Exception:
         pass  # Thumbnail failure must not prevent opening the original.
     return recipe, image.scaled(156, 100, Qt.KeepAspectRatio, Qt.SmoothTransformation)
@@ -146,17 +151,17 @@ class Filmstrip(QListWidget):
         if self.window.task and self.window.task[0] != "preview":
             return
         submit = self.window.executor.submit
-        if self.waiting:
-            rows = [self.waiting.popleft() for _ in range(min(32, len(self.waiting)))]
-            self.job = self.paths, rows, "flags", submit(_read_flags, [self.paths[n] for n in rows])
-            return
         # Grid cells have fixed widths, including when a rating filter hides rows.
         left = self.horizontalScrollBar().value() // self.gridSize().width()
         visible = self.viewport().width() // self.gridSize().width() + 2
         for n in self.visible_rows[left:left+visible]:
-            if n not in self.loaded:
+            if n in self.ratings and n not in self.loaded:
                 self.job = self.paths, [n], "thumb", submit(thumbnail, self.paths[n])
                 return
+        if self.waiting:
+            rows = [self.waiting.popleft() for _ in range(min(32, len(self.waiting)))]
+            self.job = self.paths, rows, "flags", submit(_read_flags, [self.paths[n] for n in rows])
+            return
         self.timer.stop()
 
     @property
