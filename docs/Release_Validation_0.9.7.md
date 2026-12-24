@@ -10,9 +10,9 @@ Validation date: 2026-12-24. File hashes are published with the release in `SHA2
 | Image Manager | 112 |
 | Auto Selector | 74 |
 | Launcher | 27 |
-| RAW | 78 |
+| RAW | 79 |
 | Frame | 230 |
-| **Total** | **813** |
+| **Total** | **814** |
 
 One test is skipped on Windows and five on Linux because they cover the other system's behavior. CI runs the suites on Windows with Python 3.10 and 3.12, and on Linux in the container used for packaging (Ubuntu 22.04, Python 3.10).
 
