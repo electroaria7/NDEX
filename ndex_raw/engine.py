@@ -113,14 +113,24 @@ def decode_photo(path: Path, *, metadata=True) -> tuple[np.ndarray, Equipment]:
         pixels = _linear(raw)
         if not metadata:
             return pixels, Equipment()
-        # Older profiles used a sensor fingerprint, without EXIF.
-        matrix = raw.rgb_xyz_matrix
-        key = ""
-        if np.any(matrix):
-            sensor = f"{path.suffix.lower()} {raw.sizes.raw_width} {raw.sizes.raw_height}"
-            key = hashlib.sha256(sensor.encode() + matrix.tobytes()).hexdigest()
-        equipment = Equipment.from_raw(path, raw, key)
+        equipment = _equipment(path, raw)
     return pixels, replace(equipment, bayer=bayer, optics=optics.refine_tca(pixels, equipment.optics))
+
+
+def read_equipment(path):
+    with rawpy.imread(str(path)) as raw:
+        return replace(_equipment(path, raw), bayer=ai.supported(raw))
+
+
+def _equipment(path, raw):
+    # Older profiles used a sensor fingerprint, without EXIF.
+    matrix = raw.rgb_xyz_matrix
+    key = ""
+    if np.any(matrix):
+        sensor = f"{path.suffix.lower()} {raw.sizes.raw_width} {raw.sizes.raw_height}"
+        key = hashlib.sha256(sensor.encode() + matrix.tobytes()).hexdigest()
+    equipment = Equipment.from_raw(path, raw, key)
+    return equipment
 
 
 def preview_source(linear: np.ndarray, max_edge: int = 1600) -> np.ndarray:
@@ -268,10 +278,10 @@ def _save_png(image: QImage, path: Path, exif: bytes) -> None:
         file.close()
 
 
-def _encode(pixels: np.ndarray, path: Path, exif: bytes = b"") -> None:
+def _encode(pixels: np.ndarray, path: Path, exif: bytes = b"", quality=97) -> None:
     if pixels.dtype == np.uint8:
         profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
-        Image.fromarray(pixels).save(path, format="JPEG", quality=97, subsampling=0, icc_profile=profile, exif=exif)
+        Image.fromarray(pixels).save(path, format="JPEG", quality=quality, subsampling=0, icc_profile=profile, exif=exif)
     else:
         h, w = pixels.shape[:2]
         rgba = np.empty((h, w, 4), dtype=np.uint16)
@@ -283,7 +293,7 @@ def _encode(pixels: np.ndarray, path: Path, exif: bytes = b"") -> None:
 
 
 def export(linear: np.ndarray, edit: Edit, destination: Path, equipment: Equipment = Equipment(),
-           neural: ai.Result | None = None) -> Path:
+           neural: ai.Result | None = None, *, quality=97, edge=0, check=None) -> Path:
     """Commit exactly once, never replacing a RAW, another master or an existing link."""
     ext = destination.suffix.lower()
     if ext not in {".jpg", ".jpeg", ".png"}:
@@ -297,7 +307,18 @@ def export(linear: np.ndarray, edit: Edit, destination: Path, equipment: Equipme
     try:
         pixels = render(linear, edit, bits=16 if ext == ".png" else 8, lens=equipment.optics,
                         iso=equipment.iso, neural=neural)
-        _encode(pixels, temporary, equipment.exif())
+        if check:
+            check()
+        if edge and max(pixels.shape[:2]) > edge:
+            if pixels.dtype == np.uint16:
+                pixels = preview_source(pixels, edge)
+            else:
+                resized = Image.fromarray(pixels)
+                resized.thumbnail((edge, edge), Image.Resampling.LANCZOS)
+                pixels = np.asarray(resized)
+        _encode(pixels, temporary, equipment.exif(), quality)
+        if check:
+            check()
         if os.name == "nt":
             os.rename(temporary, destination)
         else:

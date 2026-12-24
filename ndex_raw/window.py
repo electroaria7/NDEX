@@ -18,8 +18,9 @@ from ndex_common import session, workflow
 from ndex_common.branding import APP_ICON_64, get_branding_asset_path
 from ndex_common.i18n import _
 from ndex_common.launch import launch_app
-from ndex_common.raw_formats import RAW_EXTENSIONS, is_raw_path
-from ndex_raw import detail, engine, optics
+from ndex_common.raw_formats import RAW_EXTENSIONS
+from ndex_raw import batch, detail, dialogs, engine, optics, sync
+from ndex_raw.filmstrip import Filmstrip
 from ndex_raw.canvas import Canvas, clamp, fit_crop
 from ndex_raw.engine import Edit
 from ndex_raw.equipment import Equipment
@@ -135,6 +136,9 @@ class Window(QMainWindow):
         self.recent = None
         self.past, self.future = [], []
         self.out_dir = None
+        self.clipboard = None
+        self.sync_history = []
+        self.job_progress = self.summary = None
         self.sliders, self.values = {}, {}
         self.drag_start = None
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="raw")
@@ -169,6 +173,8 @@ class Window(QMainWindow):
         bar.addWidget(self.open_files)
         bar.addWidget(self.open_folder)
         bar.addStretch()
+        self.batch_button = _button(_("Batch export"), self.batch_dialog)
+        bar.addWidget(self.batch_button)
         self.export_button = _button(_("Export master"), self.save_dialog)
         self.export_button.setObjectName("primary")
         bar.addWidget(self.export_button)
@@ -222,6 +228,30 @@ class Window(QMainWindow):
         status_row.addWidget(self.cancel_button)
         desk.addLayout(status_row)
 
+        strip_bar = QHBoxLayout()
+        strip_bar.setContentsMargins(12, 4, 12, 4)
+        strip_bar.setSpacing(5)
+        self.rating = QComboBox()
+        self.rating.addItem(_("All ratings"))
+        for n in range(1, 6):
+            self.rating.addItem(_("★ {n} and up").format(n=n))
+        self.strip = Filmstrip(self)
+        self.rating.currentIndexChanged.connect(self.strip.refilter)
+        strip_bar.addWidget(self.rating)
+        self.selection_label = _label("", "note")
+        self.selection_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.strip.itemSelectionChanged.connect(self.selection_changed)
+        strip_bar.addWidget(self.selection_label, 1)
+        self.copy_button = _button(_("Copy edits"), self.copy_edits)
+        self.paste_button = _button(_("Paste"), lambda: self.transfer(False))
+        self.sync_button = _button(_("Sync"), lambda: self.transfer(True))
+        self.revert_button = _button("↶", self.revert_sync)
+        self.revert_button.setToolTip(_("Undo last sync or paste"))
+        for control in (self.copy_button, self.paste_button, self.sync_button, self.revert_button):
+            strip_bar.addWidget(control)
+        desk.addLayout(strip_bar)
+        desk.addWidget(self.strip)
+
         panel = QFrame()
         panel.setObjectName("panel")
         panel.setFixedWidth(302)
@@ -242,6 +272,7 @@ class Window(QMainWindow):
         self.frame = _button(_("Save PNG and open in Frame"), lambda: self.save_dialog(True))
         right.addWidget(self.frame)
         for key, fn in (("Ctrl+O", self.choose_files), ("Ctrl+E", self.export_button.click),
+                        ("Ctrl+C", self.copy_button.click), ("Ctrl+V", self.paste_button.click),
                         ("Ctrl+Z", self.undo.click), ("Ctrl+Y", self.redo.click),
                         ("Y", self.compare.click), ("R", self.switch_crop),
                         ("Left", self.prev.click), ("Right", self.next.click)):
@@ -442,14 +473,18 @@ class Window(QMainWindow):
 
     def _enable(self):
         busy = self.task and self.task[0] != "preview"
-        self.cancel_button.setVisible(bool(self.task and self.task[0] == "ai"))
+        self.cancel_button.setVisible(bool(self.task and self.task[0] in ("ai", "batch", "sync")))
         available = self.original is not None and not busy and not self.closing
-        for control in (self.open_files, self.open_folder, self.files):
+        for control in (self.open_files, self.open_folder, self.files, self.strip, self.rating):
             control.setEnabled(not busy and not self.closing)
         self.prev.setEnabled(self.files.isEnabled() and self.index > 0)
         self.next.setEnabled(self.files.isEnabled() and self.index + 1 < len(self.paths))
         for control in (self.tabs, self.export_button, self.frame, self.reset, self.compare):
             control.setEnabled(available)
+        self.batch_button.setEnabled(bool(self.paths) and self.files.isEnabled())
+        self.copy_button.setEnabled(available)
+        self.revert_button.setEnabled(bool(self.sync_history) and self.files.isEnabled())
+        self.selection_changed()
         self.canvas.setEnabled(not busy and not self.closing)
         self.undo.setEnabled(available and bool(self.past))
         self.redo.setEnabled(available and bool(self.future))
@@ -606,6 +641,9 @@ class Window(QMainWindow):
         try:
             save_recipe(self.recipe, self.edit)
             self.saved = self.edit
+            for n, identity in self.strip.loaded.items():
+                if identity == self.recipe:
+                    self.strip.refresh(n)
         except OSError as exc:
             QMessageBox.warning(self, "NDEX RAW", _("Could not save local edits.") + f"\n{exc}")
 
@@ -728,30 +766,42 @@ class Window(QMainWindow):
 
     def open_paths(self, paths):
         try:
-            sources = {}
-            for path in paths:
-                candidates = sorted(path.iterdir()) if path.is_dir() else [path]
-                for item in candidates:
-                    if is_raw_path(item) and item.is_file():
-                        sources[item.resolve()] = None
+            sources = batch.sources(paths)
         except OSError as exc:
             QMessageBox.warning(self, "NDEX RAW", str(exc))
             return
         if not sources:
             QMessageBox.warning(self, "NDEX RAW", _("No supported RAW files in this selection."))
             return
+        self.persist()
+        if self.edit != self.saved:
+            return
         self.paths = list(sources)
+        self.rating.setCurrentIndex(0)
+        self.strip.populate(self.paths)
         self.files.clear()
         for index, path in enumerate(self.paths):
             self.files.addItem(f"{index+1} / {len(self.paths)}    {path.name}")
         self.select(0)
 
     def step(self, delta):
-        if 0 <= self.index + delta < len(self.paths):
-            self.select(self.index + delta)
+        index = self.index + delta
+        while 0 <= index < len(self.paths):
+            if not self.strip.isRowHidden(index):
+                self.select(index)
+                break
+            index += delta
 
-    def select(self, index):
+    def select(self, index, keep=False):
         self.persist()
+        if self.edit != self.saved:
+            self.files.setCurrentIndex(self.index)
+            return
+        if not keep and not self.strip.isRowHidden(index):
+            self.strip.clearSelection()
+            self.strip.setCurrentRow(index)
+            self.strip.item(index).setSelected(True)
+            self.strip.scrollToItem(self.strip.item(index))
         self.index = index
         self.files.setCurrentIndex(index)
         path = self.paths[index]
@@ -775,6 +825,85 @@ class Window(QMainWindow):
         self.status.setText(path.name)
         self._sync()
         self._submit("load", _load, path)
+
+    def selection_changed(self):
+        selected = self.strip.selected_paths()
+        self.selection_label.setText(_("{count} selected").format(count=len(selected)))
+        self.paste_button.setEnabled(bool(self.clipboard and selected) and self.files.isEnabled())
+        self.sync_button.setEnabled(self.copy_button.isEnabled() and any(
+            path != self.paths[self.index] for path in selected))
+
+    def copy_edits(self):
+        self.clipboard = self.edit, self.equipment.camera_key
+        self.status.setText(_("Edits copied"))
+        self.selection_changed()
+
+    def transfer(self, current):
+        targets = self.strip.selected_paths()
+        if current:
+            targets = [path for path in targets if path != self.paths[self.index]]
+        groups = dialogs.groups(self, len(targets))
+        if groups:
+            edit, camera = (self.edit, self.equipment.camera_key) if current else self.clipboard
+            self.start_job("sync", sync.apply, targets, edit, groups, camera, self.cancel_ai, self.job_update)
+
+    def revert_sync(self):
+        self.start_job("revert", sync.undo, self.sync_history[-1])
+
+    def batch_dialog(self):
+        paths = self.strip.selected_paths()
+        dialog = dialogs.BatchDialog(self, len(paths), len(self.paths))
+        if not dialog.exec():
+            return
+        folder = QFileDialog.getExistingDirectory(self, _("Choose output folder…"),
+                                                   str(self.out_dir or self.paths[self.index].parent))
+        if folder:
+            self.out_dir = Path(folder)
+            fmt = dialog.format.currentData()
+            options = batch.Options(self.out_dir, "jpg" if fmt == "jpg" else "png",
+                                    dialog.quality.value(), dialog.edge.value(), fmt == "frame")
+            targets = paths if dialog.scope.currentData() == "selected" else self.paths
+            self.start_job("batch", batch.run, targets, options, self.cancel_ai, self.job_update)
+
+    def job_update(self, index, total, name):
+        self.job_progress = f"{index} / {total}   ·   {name}"
+
+    def start_job(self, kind, fn, *args):
+        self.persist()
+        if self.edit != self.saved:
+            return
+        self.cancel_ai.clear()
+        self.job_progress = _("Processing…")
+        if kind == "batch":
+            # Release current sensor, AI and preview caches before decoding the next file.
+            self.original = self.neural = self.small = self.quick = None
+        self._submit(kind, fn, *args)
+
+    def job_finished(self, kind, result):
+        if kind == "batch":
+            errors = result.errors
+            count = len(result.outputs)
+        else:
+            changes, errors = result
+            count = len(changes)
+            if kind == "revert":
+                count = len(self.sync_history.pop()) - count
+            if changes:
+                self.sync_history.append(changes)
+            self.strip.refilter()
+        summary = _("Completed · {count}").format(count=count)
+        if self.cancel_ai.is_set():
+            summary = _("Canceled") + " · " + summary
+        if errors and not self.closing:
+            message = QMessageBox(self)
+            message.setWindowTitle("NDEX RAW")
+            message.setTextFormat(Qt.PlainText)
+            message.setText(summary + "\n" + _("Issues · {count}").format(count=len(errors)) + "\n" + errors[0])
+            message.setDetailedText("\n".join(errors))
+            message.exec()
+        if not self.closing:
+            self.summary = summary
+            self.select(self.index, keep=True)
 
     def save_dialog(self, frame=False):
         if not self.export_button.isEnabled():
@@ -811,14 +940,7 @@ class Window(QMainWindow):
                             folders={"source": str(path.parent)}, counts={"exported": 1},
                             items=[{"path": str(path), "status": "exported", "destination": str(result)}])
         if frame:
-            handoff = workflow.record_job(
-                app="raw", type="select_handoff", source=str(result.parent), counts={"selected": 1},
-                items=[{"path": str(result), "status": "selected"}], context={"target": "frame"})
-            try:
-                opened = handoff and launch_app("frame", ["--open", "--handoff", str(handoff)])
-            except OSError:
-                opened = False
-            if not opened:
+            if not batch.open_frame([result], launch_app):
                 QMessageBox.warning(self, "NDEX RAW", _("Master saved. Open it in NDEX Frame manually.") + f"\n{result}")
 
     def request_preview(self):
@@ -844,6 +966,8 @@ class Window(QMainWindow):
     def _poll(self):
         kind, serial, future = self.task
         if not future.done():
+            if kind in ("batch", "sync", "revert") and not self.closing:
+                self.status.setText(self.job_progress)
             if kind == "ai" and self.ai_progress and not self.closing:
                 device, percent = self.ai_progress
                 self.status.setText(_("AI denoise · {device} · {percent}%").format(device=device, percent=percent))
@@ -857,16 +981,23 @@ class Window(QMainWindow):
                 self.loaded(*result)
             elif kind == "ai":
                 self._ai_ready(result)
+            elif kind in ("batch", "sync", "revert"):
+                self.job_finished(kind, result)
             elif kind == "match":
                 self.matched(*result)
             elif kind == "preview":
                 if serial == self.serial or self.drag_start is not None:
                     self.canvas.after, self.canvas.before = result
                     self.canvas.message = ""
+                    if self.summary:
+                        self.status.setText(self.summary)
+                        self.summary = None
                     self.canvas.update()
             else:
                 self.exported(result, kind == "frame")
         except Exception as exc:
+            if kind == "batch" and not self.closing:
+                self.select(self.index, keep=True)
             if kind == "ai":
                 if self.edit.ai_denoise:
                     # A failed/cancelled reopen must not overwrite the saved AI recipe.
@@ -930,7 +1061,14 @@ class Window(QMainWindow):
             event.ignore()
             return
         self.persist()
-        self.executor.shutdown(wait=True)
+        if self.edit != self.saved:
+            self.closing = False
+            self.centralWidget().setEnabled(True)
+            self._enable()
+            event.ignore()
+            return
+        self.strip.timer.stop()
+        self.executor.shutdown(wait=False, cancel_futures=True)
         event.accept()
 
 

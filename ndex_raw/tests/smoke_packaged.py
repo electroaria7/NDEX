@@ -105,6 +105,15 @@ def main():
             with Image.open(out) as master:
                 if master.getexif().get_ifd(34665).get(34855) != 6400:
                     raise RuntimeError("Missing output ISO")
+        folder = root / "batch"
+        subprocess.run([exe, source, other, "--batch", folder, "--format", "jpg",
+                        "--quality", "82", "--long-edge", "56"], check=True, timeout=60, cwd=root)
+        if len(list(folder.glob("*.jpg"))) != 2 or source.read_bytes() != original:
+            raise RuntimeError("Packaged batch failed or changed its source")
+        for output in folder.glob("*.jpg"):
+            with Image.open(output) as image:
+                if image.size != (56, 42):
+                    raise RuntimeError("Incorrect batch size")
     print("NDEX RAW packaged smoke passed")
 
 

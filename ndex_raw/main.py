@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QApplication
 
 from ndex_common import i18n
 from ndex_common.crashlog import install_crash_logging
-from ndex_raw import detail, engine
+from ndex_raw import batch, detail, engine
 from ndex_raw.recipes import initial_edit, recipe_path
 from ndex_raw.window import Window
 
@@ -20,7 +20,13 @@ def main(argv=None) -> int:
     parser.add_argument("--open", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--source", type=Path, help="RAW file or folder")
     parser.add_argument("files", type=Path, nargs="*")
-    parser.add_argument("--export", type=Path, help="Develop one file with saved edits into a new .png or .jpg")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--batch", type=Path, metavar="FOLDER", help="Export files or folders sequentially")
+    parser.add_argument("--format", choices=("png", "jpg"))
+    parser.add_argument("--quality", type=int)
+    parser.add_argument("--long-edge", type=int)
+    parser.add_argument("--frame", action="store_true", help="Send completed PNGs to Frame")
+    output.add_argument("--export", type=Path, help="Develop one file with saved edits into a new .png or .jpg")
     override = parser.add_mutually_exclusive_group()
     override.add_argument("--original", action="store_true", help="Ignore saved edits in headless export")
     override.add_argument("--profile", choices=("neutral", "standard"), help="Override the export profile")
@@ -48,6 +54,25 @@ def main(argv=None) -> int:
     if not args.export and (args.original or args.profile or args.reference or skip_lens
                             or args.no_denoise or args.no_sharpen or args.ai_denoise is not None or args.no_ai_denoise):
         parser.error("Rendering overrides require --export")
+    if args.batch:
+        try:
+            photos = batch.sources(paths)
+            if not photos:
+                parser.error("No supported RAW files")
+            options = batch.Options(args.batch, args.format or "png", 97 if args.quality is None else args.quality,
+                                    args.long_edge or 0, args.frame)
+            def progress(i, total, name):
+                if sys.stderr:
+                    print(f"{i}/{total} · {name}", file=sys.stderr)
+            report = batch.run(photos, options, progress=progress)
+            if sys.stderr:
+                for error in report.errors:
+                    print(error, file=sys.stderr)
+            return 130 if report.cancelled else int(bool(report.errors))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+    if args.frame or any(v is not None for v in (args.format, args.quality, args.long_edge)):
+        parser.error("Batch options require --batch")
     if args.export:
         if len(paths) != 1 or not paths[0].is_file():
             parser.error("--export requires one RAW file")

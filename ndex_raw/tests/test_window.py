@@ -52,6 +52,25 @@ class WindowTests(unittest.TestCase):
         self.assertIsNone(self.w.task)
         self.warning.assert_not_called()
 
+    def test_multi_sync_filter_and_recovery(self):
+        w = self.w
+        w.sliders["exposure"].setValue(20)
+        w.strip.item(1).setSelected(True)
+        self.assertEqual(w.strip.selected_paths(), w.paths)
+        with patch("ndex_raw.dialogs.groups", return_value=["light"]):
+            w.sync_button.click()
+        self.settle()
+        other = recipe_path(w.paths[1])
+        self.assertEqual(read_recipe(other), Edit(exposure=1))
+        self.assertEqual(w.strip.selected_paths(), w.paths)
+        w.revert_button.click()
+        self.settle()
+        self.assertFalse(other.exists())
+        self.assertEqual(w.edit, Edit(exposure=1))
+        w.strip.ratings = {1: (4, True)}
+        w.rating.setCurrentIndex(4)
+        self.assertEqual(w.strip.selected_paths(), [w.paths[1]])
+
     def test_change_photo_undo_comparison_and_restore(self):
         w = self.w
         self.assertEqual(len(w.paths), 2)
