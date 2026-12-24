@@ -6,7 +6,7 @@ calls whose text arguments are string literals, then:
 * adds every missing key to each locale file with an empty value (empty means
   untranslated, so the app shows the English text);
 * reports keys that no source uses any more (``--prune`` deletes them);
-* ``--check`` writes nothing and exits 1 when a locale is missing keys.
+* ``--check`` rejects missing or blank entries and incorrect format fields.
 
 Usage::
 
@@ -24,6 +24,7 @@ import argparse
 import ast
 import json
 import sys
+from string import Formatter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -143,6 +144,20 @@ def sync_locale(
     return result, added, unused
 
 
+def valid_translation(key: str, text: object) -> bool:
+    """Allow reordering but preserve every replacement field and format spec."""
+    if not isinstance(text, str) or not text.strip():
+        return False
+
+    def fields(value):
+        return sorted((field, spec, conversion or "") for _, field, spec, conversion
+                      in Formatter().parse(value) if field is not None)
+    try:
+        return fields(key) == fields(text)
+    except ValueError:
+        return False
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("sources", nargs="*", help="folders or files to scan")
@@ -193,6 +208,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.check:
             for key in added:
                 print(f"  missing: {key}")
+            invalid = [k for k in messages if k in data and not valid_translation(k, data[k])]
+            for key, forms in result.get(PLURAL_KEY, {}).items():
+                if key in plurals and (not isinstance(forms, list) or not forms
+                                      or not all(valid_translation(key, form) for form in forms)):
+                    invalid.append(key + " (plural)")
+            for key in sorted(invalid):
+                print(f"  empty or invalid format fields: {key}")
+            missing_total += len(invalid)
         elif result != data or args.prune:
             text = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
             with path.open("w", encoding="utf-8", newline="\n") as handle:

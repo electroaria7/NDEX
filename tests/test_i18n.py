@@ -86,6 +86,7 @@ class I18nTests(unittest.TestCase):
         self.assertEqual(codes["broken"], "broken")
         self.assertEqual(list(codes)[0], "en")
 
+    @mock.patch("sys.platform", "win32")
     def test_system_language_mapping(self) -> None:
         kernel = mock.Mock()
         windll = mock.Mock(kernel32=kernel)
@@ -101,6 +102,14 @@ class I18nTests(unittest.TestCase):
             windll_fail.kernel32.GetUserDefaultUILanguage.side_effect = OSError
             with mock.patch("ctypes.windll", windll_fail, create=True):
                 self.assertEqual(i18n.system_language(), "ko")
+
+    @mock.patch("sys.platform", "linux")
+    def test_linux_messages_follow_locale_precedence(self):
+        with mock.patch.dict("os.environ", {"LC_ALL": "", "LC_MESSAGES": "ko_KR.UTF-8", "LANG": "en_US"}):
+            self.assertEqual(i18n.resolve_language("system"), "ko")
+            with mock.patch.dict("os.environ", {"LC_ALL": "C.UTF-8"}):
+                self.assertEqual(i18n.resolve_language("system"), "en")
+            self.assertEqual(i18n.resolve_language("ko-KR"), "ko")
 
     def test_system_choice_resolves_to_available_only(self) -> None:
         with mock.patch.object(i18n, "system_language", return_value="ko"):
@@ -174,7 +183,16 @@ class ExtractorTests(unittest.TestCase):
         keys = [k for k in data if k not in ("__meta__", "__plural__")]
         self.assertEqual(keys, sorted(keys))
         self.assertEqual(json.loads((self.locales / "en.json").read_text(encoding="utf-8")), {"__meta__": {"name": "English"}})
+        self.assertEqual(self.run_tool("--check"), 1)
+        data.update({"Nested": "중첩", "Copied {count}": "{total}개 복사", "__plural__": {"{count} file": ["파일 {count}개"]}})
+        _write(self.locales / "ko.json", data)
+        self.assertEqual(self.run_tool("--check"), 1)
+        data["Copied {count}"] = "{count}개 복사"
+        _write(self.locales / "ko.json", data)
         self.assertEqual(self.run_tool("--check"), 0)
+
+    def test_every_shipped_translation_is_complete(self):
+        self.assertEqual(self.tool.main(["--check"]), 0)
 
     def test_prune_removes_unused_with_force(self) -> None:
         self.assertEqual(self.run_tool("--prune", "--force"), 0)

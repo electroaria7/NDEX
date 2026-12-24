@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
-from ndex_common import i18n
+from ndex_common import i18n, performance
 from ndex_common.crashlog import install_crash_logging
 from ndex_raw import batch, detail, engine
 from ndex_raw.recipes import initial_edit, recipe_path
@@ -16,6 +16,7 @@ from ndex_raw.window import Window
 
 
 def main(argv=None) -> int:
+    performance.initialize()
     parser = argparse.ArgumentParser(description="NDEX RAW")
     parser.add_argument("--open", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--source", type=Path, help="RAW file or folder")

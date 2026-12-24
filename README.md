@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-**Public beta · 0.9.7**
+**0.9.8 Beta · development build**
 
 Desktop tools for Windows and Linux: backup → select → extract masters → develop RAW → frame & export.
 
@@ -12,31 +12,31 @@ This is a **public beta**, not a 1.0 product. EXEs are unsigned, so Windows Smar
 
 ## Public beta
 
-- Current version: **0.9.7 Beta**. Windows: `NDEX_v0.9.7.zip` (portable) and `NDEX_Setup_0.9.7.exe` (installer). Linux (experimental, 64-bit): `NDEX_v0.9.7-linux-x86_64.tar.gz`. See the [0.9.7 Beta release](https://github.com/electroaria7/NDEX/releases/tag/v0.9.7) for downloads.
+- Build targets include a Windows installer, portable ZIP and experimental Linux x86-64 archive. [Published releases](https://github.com/electroaria7/NDEX/releases)
 - GitHub tags `v1.0.0` and `v1.0.1` were this same beta line with a premature stable number. Historical downloads, including `v0.9.6`, remain available separately.
-- If `NDEX_Setup_1.0.1.exe` is already installed, uninstall it before installing `0.9.7`. Windows treats `0.9.7` as older than `1.0.1`.
+- If `NDEX_Setup_1.0.1.exe` is already installed, uninstall it before installing `0.9.8`. Windows treats `0.9.8` as older than `1.0.1`.
 - Changelog: [PATCH_NOTES.md](PATCH_NOTES.md).
 
 ## Quick start
 
-**What's new in 0.9.7**
+**What's new in 0.9.8**
 
-- **NDEX RAW** joins the suite as step 4. Develop RAW files with light, color, curve, HSL and mask controls, automatic lens corrections and local AI noise reduction. Sync edits across photos and batch-export 16-bit PNG or JPEG.
-- The workflow now has five steps, and finished RAW exports can go straight to Frame.
-- **Linux (experimental):** all six apps run from one portable folder.
+- Open **Settings** in Launcher to choose English or Korean. Launcher updates immediately. Restart other apps after saving changes.
+- **Auto** selects Power saving, Balanced or High performance based on CPU and RAM. Override RAW detail and CPU inference threads, AI device and preview dimensions for RAW and Frame. Automatic AI processing falls back to CPU if the GPU is unavailable.
+- Set thumbnail quality and a per-app memory budget for Image Manager, RAW and Frame. Choose a cache folder and size limit for Frame in **Storage and diagnostics**. Clearing generated previews and thumbnails leaves ratings and originals intact. Changing folders preserves the old cache.
 
-The interface is Korean throughout NDEX RAW. The other apps offer Korean only in part and show English for the rest. Lightroom interoperability, mixed-DPI multi-monitor use and large RAW/SD-card workloads remain unverified. See the [validation record](docs/Release_Validation_0.9.7.md) and the [consolidated roadmap](https://github.com/electroaria7/NDEX/blob/main/docs/obsidian/NDEX/Roadmap.md).
+Linux support is experimental. Real desktop and SD card workflows need further verification.
 
 Cancellation takes effect after the current file's copy, verification, or render, or the current metadata batch. One waits for analysis to finish when closing during analysis.
 
 **Windows package (recommended)**
 
-1. Download `NDEX_v0.9.7.zip` from the [0.9.7 Beta release](https://github.com/electroaria7/NDEX/releases/tag/v0.9.7).
+1. Locate the Windows portable package `NDEX_v0.9.8.zip`.
 2. Unzip the folder. Keep `Apps\` together.
 3. Double-click `NDEX_Launcher.exe`.
 4. Use the five cards: **1. Backup** → **2. Select & Rate** → **3. Extract** → **4. Develop RAW** → **5. Frame & Export**.
 
-**Installed (`NDEX_Setup_0.9.7.exe`)**
+**Installed (`NDEX_Setup_0.9.8.exe`)**
 
 1. Run the installer. The verified default path on 64-bit Windows is `C:\Program Files (x86)\NDEX`; you can choose another folder during setup.
 2. Open **NDEX Launcher** from the Start menu or the desktop icon.
@@ -49,8 +49,8 @@ For 64-bit x86 distributions with glibc 2.35 or newer, such as Ubuntu 22.04 and 
 1. Download and unpack the archive, then start the Launcher:
 
    ```bash
-   tar xzf NDEX_v0.9.7-linux-x86_64.tar.gz
-   ./NDEX_v0.9.7-linux-x86_64/NDEX_Launcher
+   tar xzf NDEX_v0.9.8-linux-x86_64.tar.gz
+   ./NDEX_v0.9.8-linux-x86_64/NDEX_Launcher
    ```
 
 2. Keep the folder together: the apps share `_internal`.
@@ -128,7 +128,7 @@ Shared settings `frame` section: `%LOCALAPPDATA%\NDEX\config\settings.json`
 ## Package layout
 
 ```
-NDEX_v0.9.7\                  also installed as C:\Program Files\NDEX\
+NDEX_v0.9.8\                  also installed as C:\Program Files\NDEX\
   NDEX_Launcher.exe           start here
   SHA256SUMS.txt
   Apps\
@@ -161,7 +161,7 @@ powershell -ExecutionPolicy Bypass -File .\build_all.ps1
 powershell -ExecutionPolicy Bypass -File .\build_all.ps1 -Installer
 ```
 
-Output: `release\NDEX_v0.9.7\` (portable package) and `release\NDEX_Setup_0.9.7.exe`.
+Output: `release\NDEX_v0.9.8\` (portable package) and `release\NDEX_Setup_0.9.8.exe`.
 
 The Linux package is built in the container from `build/linux/Dockerfile`; CI does the same on every pull request.
 

@@ -216,7 +216,8 @@ class CardWordingTests(unittest.TestCase):
         app = self._app_with([])
         texts = [label.cget("text") for label in self._labels(app)]
         self.assertIn("Start with 01 Backup. Each step hands its folder to the next.", texts)
-        self.assertIn("Settings file", texts)
+        footer = app.grid_slaves(row=2)[0]
+        self.assertIn("Settings", [w.cget("text") for w in footer.winfo_children() if isinstance(w, ttk.Button)])
         self.assertFalse(any(text.startswith("Shared settings:") for text in texts))
 
 
@@ -242,6 +243,34 @@ if __name__ == "__main__":
 
 
 class LauncherLanguageTests(unittest.TestCase):
+    def test_preferences_save_snapshot_and_preserve_other_sections(self):
+        from ndex_common import i18n, performance, settings, preview_cache
+        from ndex_launcher.preferences import Preferences
+        self.addCleanup(i18n.init, "test", "en")
+        self.addCleanup(setattr, performance, "current", performance.current)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"LOCALAPPDATA": tmp}):
+            settings.update_section("image_manager", {"grid_size": "large"})
+            settings.update_section("shared", {"other": 7})
+            app = LauncherApp()
+            self.addCleanup(app.destroy)
+            app.update()
+            dialog = Preferences(app, app._settings_saved)
+            app.update()
+            dialog.fill(dict(performance.DEFAULTS, mode="eco", edge=2048, threads=1,
+                             device="CPU", prefetch=False, fine=True))
+            dialog.parent_choice = tmp
+            dialog.cache_path = preview_cache.location(tmp)
+            dialog.save()
+            performance.initialize()
+            self.assertEqual(preview_cache.location(), preview_cache.location(tmp))
+            self.assertEqual(performance.current.threads, 1)
+            self.assertEqual(performance.current.edge, 2048)
+            self.assertEqual(performance.current.device, "CPU")
+            self.assertFalse(performance.current.prefetch)
+            self.assertTrue(performance.current.fine)
+            self.assertEqual(settings.get_section("image_manager")["grid_size"], "large")
+            self.assertEqual(settings.get_section("shared")["other"], 7)
+
     def test_selector_lists_system_default_first_and_saves_choice(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"LOCALAPPDATA": tmp}):
             app = LauncherApp()
@@ -255,4 +284,18 @@ class LauncherLanguageTests(unittest.TestCase):
             from ndex_common import i18n
 
             self.assertEqual(i18n.configured_language(), "ko")
-            self.assertIn("Restart", app._language_note.get())
+            self.addCleanup(i18n.init, "test", "en")
+            self.assertEqual(i18n.current_language(), "ko")
+            self.assertIn("다시", app._language_note.get())
+            self.assertEqual(app.language_combo.get(), "한국어")
+            app.language_combo.current(codes.index("en"))
+            with patch("ndex_launcher.main.i18n.set_language", side_effect=OSError("full")), \
+                    patch("ndex_launcher.main.messagebox.showerror") as error:
+                app._on_language_selected()
+                error.assert_called_once()
+            self.assertEqual(app.language_combo.get(), "한국어")
+            app._on_language_selected()
+            app.language_combo.current(codes.index("en"))
+            app._on_language_selected()
+            self.assertEqual(i18n.current_language(), "en")
+            self.assertEqual(len(app._cards), 5)

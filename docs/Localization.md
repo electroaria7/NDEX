@@ -11,6 +11,8 @@ NDEX apps use English source text as the translation key. Translations are plain
 
 To try a translation without rebuilding, put the file in `%LOCALAPPDATA%\NDEX\locales\<code>.json`. Entries there override the bundled file key by key, and a file that exists only there still adds a language.
 
+Linux uses `$XDG_DATA_HOME/NDEX/locales`, normally `~/.local/share/NDEX/locales`. See the [optional Japanese and Simplified Chinese packs](../extras/launcher-locales/README.md) for the Launcher, Settings and shared Job Results. Check their coverage with `python tools/i18n_extract.py --check --locales extras/launcher-locales ndex_launcher ndex_common`.
+
 ## File format
 
 ```json
@@ -34,7 +36,7 @@ To try a translation without rebuilding, put the file in `%LOCALAPPDATA%\NDEX\lo
 
 ## Language setting
 
-Settings > `shared.language` in the shared settings file holds `system` (default, follows the Windows display language) or a code such as `ko`. The Launcher's footer has a Language selector. A change applies the next time an app starts.
+`shared.language` holds `system` or a language code such as `ko`. System mode uses the Windows display language or Linux message locale. Select a language in the Launcher footer or Settings. Launcher refreshes immediately. Restart other apps to apply the change.
 
 ## For developers
 
@@ -48,5 +50,5 @@ ngettext("{count} file", "{count} files", n).format(count=n)
 
 - Call `i18n.init("<app>")` once at start-up, before building any UI.
 - Use string literals inside `_()` and `ngettext()`; the extractor reads them statically. Do not build the English text with f-strings; use named `{placeholders}` and `.format()`.
-- `python tools/i18n_extract.py [--prune]` syncs every locale file with the source. `--check` writes nothing and exits non-zero if any locale lacks a key.
+- `python tools/i18n_extract.py [--prune]` syncs each catalog. `--check` checks missing keys, empty values, plural forms and format fields without writing.
 - Frozen builds bundle `ndex_common/locales` as data.

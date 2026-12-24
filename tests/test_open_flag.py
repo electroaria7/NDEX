@@ -8,6 +8,12 @@ import main as ndex_one_main
 from dsb_image_manager import main as image_manager_main
 from ndex_auto_selector import main as auto_selector_main
 from ndex_frame.main import build_parser as frame_parser
+from ndex_common import i18n
+
+
+def setUpModule():
+    # Entry points initialize the process locale from the host OS.
+    unittest.addModuleCleanup(i18n.init, "test", i18n.current_language())
 
 
 class OpenFlagTests(unittest.TestCase):

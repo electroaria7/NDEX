@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import locale
+import os
 import sys
 from pathlib import Path
 
@@ -130,7 +131,14 @@ def available_languages() -> list[tuple[str, str]]:
 
 
 def system_language() -> str:
-    """The Windows UI language as a two-letter code (``en`` when unknown)."""
+    """Prefer the Windows display language or the POSIX message locale."""
+    if sys.platform.startswith("linux"):
+        for key in ("LC_ALL", "LC_MESSAGES", "LANG"):
+            value = os.environ.get(key, "").strip().split(".", 1)[0].lower()
+            if value:
+                if value in ("c", "posix"):
+                    return DEFAULT_LANGUAGE
+                return value.replace("-", "_").split("_", 1)[0]
     try:
         import ctypes
 
@@ -176,7 +184,10 @@ def resolve_language(choice: str | None = None) -> str:
     if choice == SYSTEM:
         choice = system_language()
     known = {code for code, _name in available_languages()}
-    return choice if choice in known else DEFAULT_LANGUAGE
+    if choice in known:
+        return choice
+    base = choice.replace("-", "_").split("_", 1)[0]
+    return base if base in known else DEFAULT_LANGUAGE
 
 
 def load_catalog(code: str) -> tuple[dict[str, str], dict[str, list[str]]]:

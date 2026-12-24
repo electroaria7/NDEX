@@ -15,6 +15,7 @@ import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageCms, ImageOps
+from ndex_common import preview_cache
 
 
 
@@ -29,8 +30,9 @@ def thumbnail_key(source: Path, edge: int) -> str:
 
 
 class ThumbnailCache:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, managed: bool = False) -> None:
         self.root = Path(root)
+        self.managed = managed
 
     def path_for(self, source: Path, edge: int) -> Path:
         return self.root / f"{thumbnail_key(source, edge)}.png"
@@ -52,6 +54,8 @@ class ThumbnailCache:
             try:
                 image.save(temporary_path, format="PNG")
                 os.replace(temporary_path, output)
+                if self.managed:
+                    preview_cache.on_write(self.root.parent)
             finally:
                 temporary_path.unlink(missing_ok=True)
             return output

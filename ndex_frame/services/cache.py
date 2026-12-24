@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 from PIL import Image
+from ndex_common import preview_cache
 
 from ndex_frame.core.models import MetadataPolicy, SourceItem
 from ndex_frame.imaging.color import prepare_master
@@ -24,8 +25,9 @@ def cache_key(source: Path, max_edge: int) -> str:
 
 
 class PreviewCache:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, managed: bool = False) -> None:
         self.root = root
+        self.managed = managed
 
     def get_or_create(self, source: SourceItem, max_edge: int) -> Path:
         if max_edge <= 0:
@@ -54,6 +56,8 @@ class PreviewCache:
                     icc_profile=prepared.icc_bytes,
                 )
                 os.replace(temporary_path, output_path)
+                if self.managed:
+                    preview_cache.on_write(self.root)
             finally:
                 temporary_path.unlink(missing_ok=True)
             return output_path

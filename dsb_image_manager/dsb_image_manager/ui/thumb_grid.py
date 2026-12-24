@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections import OrderedDict
+from ndex_common import performance
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -66,7 +67,8 @@ class ThumbnailGrid(tk.Frame):
         self._rows, self._describe, self._selected, self._focused = rows, describe, selected, focused
         self._on_click, self._on_activate = on_click, on_activate
         self._scale = scale
-        self.loader = loader or ThumbnailLoader()
+        self.loader = loader or ThumbnailLoader(workers=performance.current.thumbnail_workers)
+        self._cache_bytes = 0
         self._owns_loader = loader is None
         self._cache: OrderedDict[tuple[str, int], ImageTk.PhotoImage] = OrderedDict()
         self._failed: set[tuple[str, int]] = set()
@@ -110,6 +112,7 @@ class ThumbnailGrid(tk.Frame):
         anchor = self.top_index()
         self.metrics = self._make_metrics(tile_px)
         self._cache.clear()
+        self._cache_bytes = 0
         self._failed.clear()
         self._tiles.clear()
         self.canvas.delete("all")
@@ -221,7 +224,8 @@ class ThumbnailGrid(tk.Frame):
         rows = self._rows()
         n = len(rows)
         m = self.metrics
-        first, stop = gm.visible_range(self.scroll_y(), self._view_size()[1], n, self._cols, m)
+        first, stop = gm.visible_range(self.scroll_y(), self._view_size()[1], n, self._cols, m,
+                                       margin_rows=int(performance.current.prefetch))
         for index in [i for i in self._tiles if not first <= i < stop]:
             self.canvas.delete(f"t{index}")
             del self._tiles[index]
@@ -261,8 +265,12 @@ class ThumbnailGrid(tk.Frame):
                 self._failed.add(key)
             elif key not in self._cache:
                 self._cache[key] = ImageTk.PhotoImage(pil)
-                while len(self._cache) > CACHE_LIMIT:
-                    self._cache.popitem(last=False)
+                self._cache_bytes += pil.width * pil.height * 4
+                # Never evict the current viewport while it is being painted.
+                while len(self._cache) > max(1, len(self._tiles)) and (
+                        len(self._cache) > CACHE_LIMIT or self._cache_bytes > performance.current.memory_bytes):
+                    _, old = self._cache.popitem(last=False)
+                    self._cache_bytes -= old.width() * old.height() * 4
             changed = True
         if changed:
             self.invalidate()

@@ -12,7 +12,7 @@ from PySide6.QtCore import QObject, QRunnable, Qt, QThread, QThreadPool, QTimer,
 from PySide6.QtGui import QImage
 
 from ndex_common.i18n import _
-from ndex_common import settings
+from ndex_common import performance, settings
 
 from ndex_frame.core.geometry import build_render_plan, resolve_canvas
 from ndex_frame.core.messages import ImportSummary, describe_error, import_status_text
@@ -156,9 +156,13 @@ class _PreviewRunnable(QRunnable):
         self.cache = cache
         self.max_edge = max_edge
         self.signals = _PreviewSignals()
+        self.cancel = CancelToken()
 
     @Slot()
     def run(self) -> None:
+        if self.cancel.is_cancelled():
+            self.signals.failed.emit(self, "")
+            return
         try:
             try:
                 cache_path = self.cache.get_or_create(self.source, self.max_edge)
@@ -167,6 +171,9 @@ class _PreviewRunnable(QRunnable):
                     raise CacheError(f"Could not read preview: {cache_path}")
                 warning = ""
             except CacheError as cache_error:
+                if self.cancel.is_cancelled():
+                    self.signals.failed.emit(self, "")
+                    return
                 prepared = prepare_master(self.source.path, MetadataPolicy())
                 try:
                     prepared.image.thumbnail((self.max_edge, self.max_edge), Image.Resampling.LANCZOS)
@@ -229,6 +236,9 @@ class WorkspaceController(QObject):
         self.state = state
         self.preview_cache = preview_cache or PreviewCache(Path.home() / ".ndex" / "frame" / "cache")
         self.thread_pool = thread_pool or QThreadPool(self)
+        if thread_pool is None:
+            # A full-size master may be hundreds of MiB before it is resized.
+            self.thread_pool.setMaxThreadCount(2)
         self._settings_writer = settings_writer or settings.update_section
         self._jobs: set[QRunnable] = set()
         self._export_thread: QThread | None = None
@@ -238,6 +248,8 @@ class WorkspaceController(QObject):
         self._current_import: _ImportRunnable | None = None
         self._preview_jobs: dict[tuple, _PreviewRunnable] = {}
         self._requested_preview_key: tuple | None = None
+        self._selection_timer = QTimer(self, singleShot=True, interval=60)
+        self._selection_timer.timeout.connect(self._preview_selection)
         self._preview_image: tuple[tuple, QImage] | None = None
         self._shutting_down = False
         self._shutdown_timer = QTimer(self)
@@ -273,6 +285,8 @@ class WorkspaceController(QObject):
         if job is not self._current_import or self._shutting_down:
             return
         self._current_import = None
+        self._selection_timer.stop()
+        self._cancel_old_previews()
         self._requested_preview_key = None
         if warning:
             self.errorOccurred.emit(warning)
@@ -297,6 +311,12 @@ class WorkspaceController(QObject):
         self._forget_preview_job(job)
         if self._shutting_down:
             return
+        if isinstance(job, _PreviewRunnable):
+            path = job.source.path
+            if (job.cancel.is_cancelled() or path != self.state.selected_path
+                    or job.preview_key != self._requested_preview_key
+                    or job.preview_key != self._preview_key(path, job.max_edge)):
+                return
         if isinstance(job, _ImportRunnable):
             if job is not self._current_import:
                 return
@@ -310,8 +330,21 @@ class WorkspaceController(QObject):
 
     def select(self, path: Path) -> None:
         self.state.select(path)
+        self._cancel_old_previews(path)
+        # Keep navigation instant, but only decode once the selection settles.
+        self._requested_preview_key = None
+        self._selection_timer.start()
         self.selectionChanged.emit(path)
-        self.request_preview(path)
+
+    def _cancel_old_previews(self, keep: Path | None = None) -> None:
+        for key, job in list(self._preview_jobs.items()):
+            if job.source.path != keep:
+                job.cancel.cancel()
+                del self._preview_jobs[key]
+
+    def _preview_selection(self) -> None:
+        if self.state.selected_path is not None:
+            self.request_preview(self.state.selected_path)
 
     def set_selected_framing(self, photo_scale: float, x: float, y: float) -> None:
         self.state.set_selected_framing(photo_scale, x, y)
@@ -337,9 +370,12 @@ class WorkspaceController(QObject):
         if self.state.selected_path is not None:
             self.request_preview(self.state.selected_path)
 
-    def request_preview(self, path: Path, max_edge: int = 1600) -> None:
+    def request_preview(self, path: Path, max_edge: int | None = None) -> None:
         if self._shutting_down:
             return
+        if max_edge is None:
+            max_edge = performance.current.edge
+        self._selection_timer.stop()
         source = self.state.source(path)
         key = self._preview_key(path, max_edge)
         self._requested_preview_key = key
@@ -360,7 +396,8 @@ class WorkspaceController(QObject):
     def _finish_preview(self, job: QRunnable, path: Path, image: QImage, warning: str) -> None:
         self._jobs.discard(job)
         self._forget_preview_job(job)
-        if self._shutting_down or path != self.state.selected_path:
+        if (self._shutting_down or path != self.state.selected_path
+                or isinstance(job, _PreviewRunnable) and job.cancel.is_cancelled()):
             return
         key = getattr(job, "preview_key", None)
         if key is not None:
@@ -436,6 +473,8 @@ class WorkspaceController(QObject):
     def shutdown(self) -> bool:
         """Begin cooperative shutdown; keep the event loop available for results."""
         self._shutting_down = True
+        self._selection_timer.stop()
+        self._cancel_old_previews()
         self.cancel_export()
         for job in self._jobs:
             if isinstance(job, _ImportRunnable):

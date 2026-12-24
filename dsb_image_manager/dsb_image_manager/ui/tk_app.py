@@ -854,8 +854,13 @@ class ImageManagerApp(tk.Tk):
         labels = [label for _value, label in options]
         combo = ttk.Combobox(
             self.filter_actions, textvariable=text_var, values=labels,
-            width=max(8, min(15, max(len(label) for label in labels))), state="readonly",
+            state="readonly",
         )
+        # Tk measures widths in digits. A Hangul syllable may be much wider.
+        font = tkfont.Font(self, font=combo.cget("font"))
+        unit = max(1, font.measure("0"))
+        width = max(font.measure(label) for label in labels)
+        combo.configure(width=max(8, min(22, (width + unit - 1) // unit + 1)))
         combo.pack(side=tk.LEFT, padx=(0, 6))
         combo.bind("<<ComboboxSelected>>", lambda event: self._on_filter_chosen(key_var, options, combo))
         return combo

@@ -52,6 +52,10 @@ class LauncherApp(tk.Tk):
         self._compact_columns = 0
         self._card_headings: dict[str, tuple[ttk.Label, ttk.Label]] = {}
         apply_tk_theme(self)
+        for sequence in WHEEL_EVENTS:
+            self.bind(sequence, self._scroll_cards, add="+")
+        self.bind("<FocusIn>", self._reveal_focused_control, add="+")
+        self.bind("<Configure>", self._on_window_configure, add="+")
         self._build_ui()
         self.refresh_status()
 
@@ -83,15 +87,11 @@ class LauncherApp(tk.Tk):
         # Shorter refreshed cards can move the canvas window fully above the
         # old scroll position, where Tk unmaps it instead of sending Configure.
         self._body.bind("<Unmap>", self._update_scroll_region)
-        for sequence in WHEEL_EVENTS:
-            self.bind(sequence, self._scroll_cards, add="+")
-        self.bind("<FocusIn>", self._reveal_focused_control, add="+")
 
         self._cards = {}
         self._arrows = []
         for step in gather_workflow_state():
             self._cards[step.key] = ttk.Frame(self._body, padding=14, style="Card.TFrame")
-        self.bind("<Configure>", self._on_window_configure, add="+")
         self._apply_card_layout(self.winfo_width())
 
         footer = ttk.Frame(self, padding=(20, 4, 20, 12), style="Footer.TFrame")
@@ -103,13 +103,35 @@ class LauncherApp(tk.Tk):
         )
         self._language_note = tk.StringVar(value="")
         ttk.Label(footer, textvariable=self._language_note, style="Small.Muted.TLabel").grid(
-            row=0, column=2, sticky="e", padx=(12, 12)
+            row=1, column=0, columnspan=6, sticky="e", padx=(12, 12)
         )
         self._build_language_selector(footer)
         # The path stays available, just out of the way: hover for the full text.
-        settings_label = ttk.Label(footer, text=_("Settings file"), style="Small.Muted.TLabel", cursor="hand2")
+        settings_label = ttk.Button(footer, text=_("Settings"), command=self.open_settings)
         settings_label.grid(row=0, column=5, sticky="e", padx=(16, 0))
         add_tooltip(settings_label, lambda: _("Shared settings: {path}").format(path=settings_path()))
+
+    def open_settings(self):
+        from ndex_launcher.preferences import Preferences
+        Preferences(self, self._settings_saved)
+
+    def _settings_saved(self):
+        previous = i18n.current_language()
+        if i18n.init("launcher") != previous:
+            for child in self.grid_slaves():
+                child.destroy()
+            self._card_headings.clear()
+            self._arrows.clear()
+            self._compact_layout = None
+            self.brand_images.clear()
+            self._build_ui()
+            self.refresh_status()
+        self._restore_language()
+        self._language_note.set(_("Restart other open NDEX apps to apply changes."))
+
+    def _restore_language(self):
+        saved = i18n.configured_language()
+        self.language_combo.current(self._language_codes.index(saved) if saved in self._language_codes else 0)
 
     def _language_choices(self) -> list[tuple[str, str]]:
         """``(setting value, label)`` pairs: System default first, then every language."""
@@ -122,20 +144,20 @@ class LauncherApp(tk.Tk):
         combo = ttk.Combobox(
             footer, values=[label for _code, label in choices], state="readonly", width=16
         )
-        saved = i18n.configured_language()
-        combo.current(self._language_codes.index(saved) if saved in self._language_codes else 0)
         combo.grid(row=0, column=4, sticky="e", padx=(6, 0))
         combo.bind("<<ComboboxSelected>>", self._on_language_selected)
         self.language_combo = combo
+        self._restore_language()
 
     def _on_language_selected(self, _event: tk.Event | None = None) -> None:
         code = self._language_codes[self.language_combo.current()]
         try:
             i18n.set_language(code)
         except OSError as exc:
+            self._restore_language()
             messagebox.showerror(NDEX_LAUNCHER_TITLE, _("Could not save the language: {error}").format(error=exc))
             return
-        self._language_note.set(_("Restart NDEX apps to apply the language."))
+        self._settings_saved()
 
     def _resize_viewport(self, event: tk.Event) -> None:
         self._fit_body(event.width, event.height)

@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image
+from ndex_common import performance
 
 ThumbKey = tuple[str, int]
 
@@ -100,7 +101,7 @@ def _decode(path: Path, size: int) -> Image.Image | None:
     try:
         with Image.open(path) as image:
             image.draft("RGB", (size * 2, size * 2))
-            image.thumbnail((size, size), Image.Resampling.BILINEAR)
+            image.thumbnail((size, size), Image.Resampling.LANCZOS if performance.current.fine else Image.Resampling.BILINEAR)
             return image.convert("RGB")
     except (OSError, ValueError, SyntaxError):
         return None

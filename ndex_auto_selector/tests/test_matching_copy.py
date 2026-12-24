@@ -233,7 +233,9 @@ class CliTests(unittest.TestCase):
         import ndex_auto_selector.main as cli
 
         out: list[str] = []
+        self.addCleanup(cli.i18n.init, "test", cli.i18n.current_language())
         with patch.object(sys, "argv", ["prog", *argv]), \
+                patch.object(cli.i18n, "configured_language", return_value="en"), \
                 patch.object(cli, "_emit", out.append), \
                 patch("ndex_common.workflow.record_extract") as record:
             code = cli.main()

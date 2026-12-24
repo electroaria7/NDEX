@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
-from ndex_common import i18n, settings
+from ndex_common import i18n, preview_cache, settings
 from ndex_common.i18n import _, ngettext
 from ndex_common.branding import NDEX_FRAME_TITLE
 from ndex_common.crashlog import install_crash_logging
@@ -160,7 +160,7 @@ def _run_gui(args: argparse.Namespace) -> int:
         working_frame=store.default_frame(),
         output_profile=store.default_output(),
     )
-    controller = WorkspaceController(state, preview_cache=PreviewCache(root / "cache"))
+    controller = WorkspaceController(state, preview_cache=PreviewCache(preview_cache.location(), managed=True))
     window = MainWindow(controller, preset_store=store)
 
     def remember_frame_session() -> None:
@@ -223,6 +223,8 @@ def _run_gui(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from ndex_common import performance
+    performance.initialize()
     # Before any Qt widget exists, so every label is built in the chosen language.
     i18n.init("frame")
     install_crash_logging("NDEX Frame")

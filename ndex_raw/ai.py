@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from ndex_common.i18n import _
+from ndex_common import performance
 
 # Six 3x3 convolutions and a five-sample local mean require eight packed
 # pixels of context. Only the centres of the tiles are written to the mosaic.
@@ -69,7 +70,10 @@ def _compile(device):
             x = ops.add(x, bias)
             if i < 5:
                 x = ops.relu(x)
-    return ov.Core().compile_model(ov.Model([x], [param]), device, {"PERFORMANCE_HINT": "LATENCY"})
+    config = {"PERFORMANCE_HINT": "LATENCY"}
+    if device == "CPU":
+        config["INFERENCE_NUM_THREADS"] = performance.current.threads
+    return ov.Core().compile_model(ov.Model([x], [param]), device, config)
 
 
 def _estimate(mosaic, black, white, iso):
@@ -162,6 +166,8 @@ def apply(raw, iso, progress=None, *, device=None):
     gain, amount = _estimate(mosaic, black, white, iso)
     if not gain:
         return 0, ""
+    if device is None and performance.current.device != "auto":
+        device = performance.current.device
     for target in ((device,) if device else ("GPU", "CPU")):
         try:
             result = _filter(mosaic, black, white, gain, target, progress)
@@ -170,6 +176,8 @@ def apply(raw, iso, progress=None, *, device=None):
         except (ImportError, OSError, RuntimeError, ValueError) as exc:
             if target == "GPU" and not device:
                 continue
+            if target == "GPU":
+                raise RuntimeError(_("GPU unavailable. Choose Auto or CPU in Launcher settings.")) from exc
             raise RuntimeError(_("AI denoise failed. Check the model and OpenVINO installation.")) from exc
         mosaic[:] = result
         return amount, target
