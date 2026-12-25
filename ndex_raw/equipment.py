@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import unicodedata
 from dataclasses import dataclass, field, replace
+from fractions import Fraction
 
 from PIL import ExifTags, Image
 from PIL.TiffImagePlugin import IFDRational
@@ -20,23 +21,29 @@ from ndex_common.osenv import EXIFTOOL_NAME
 from ndex_raw.optics import LensProfile, find_profile
 
 
-def _read_tags(path: Path) -> dict:
+def exiftool() -> Path | None:
     # In a frozen app __file__ is inside the bundle. Never look up an executable
     # in a photo directory or load a user-supplied ExifTool config.
     tool = Path(__file__).resolve().parents[1] / "vendor" / "exiftool" / EXIFTOOL_NAME
     if os.name != "nt" and not tool.is_file():
         installed = shutil.which("exiftool")
         if not installed:
-            return {}
+            return None
         tool = Path(installed)
+    return tool if tool.is_file() else None
+
+
+def _read_tags(path: Path) -> dict:
+    tool = exiftool()
     name = str(path.resolve())
-    if not tool.is_file() or "\n" in name or "\r" in name:
+    if not tool or "\n" in name or "\r" in name:
         return {}
     args = [
         str(tool), "-config", "", "-charset", "filename=utf8", "-j",
         "-EXIF:Make", "-EXIF:Model", "-LensMake", "-LensModel", "-Composite:LensID",
         "-EXIF:LensInfo#", "-EXIF:FocalLength#", "-EXIF:FNumber#", "-EXIF:ISO#",
         "-EXIF:FocalLengthIn35mmFormat#", "-EXIF:SubjectDistance#",
+        "-EXIF:ExposureTime#", "-EXIF:DateTimeOriginal", "-EXIF:SubSecTimeOriginal", "-EXIF:OffsetTimeOriginal",
         "-SubIFD:DistortionCorrParams#", "-SubIFD:VignettingCorrParams#",
         "-SubIFD:ChromaticAberrationCorrParams#", "-@", "-",
     ]
@@ -87,6 +94,11 @@ def _iso(value) -> int:
     return number if 0 < number < 10_000_000 and number != 65535 else 0
 
 
+def _match(pattern, value) -> str:
+    text = str(value).strip() if isinstance(value, (str, int)) and not isinstance(value, bool) else ""
+    return text if re.fullmatch(pattern, text) else ""
+
+
 def _raw_metadata(raw, field):
     # LibRaw's optional fields can fail to decode (e.g. a malformed timestamp
     # in "other") even when the image and its standard EXIF are readable.
@@ -115,6 +127,10 @@ class Equipment:
     optics: LensProfile = field(default=LensProfile(), repr=False)
     iso: int = 0
     bayer: bool = False
+    exposure: float = 0  # shutter time in seconds
+    taken: str = ""  # camera clock, "YYYY:MM:DD HH:MM:SS"
+    subsecond: str = ""
+    offset: str = ""  # "+09:00" when the camera recorded its time zone
 
     @property
     def camera_key(self) -> str:
@@ -145,6 +161,10 @@ class Equipment:
             iso=_iso(tags.get("ISO")) or _iso(getattr(other, "iso_speed", 0)),
             equivalent_35mm=int(_positive(tags.get("FocalLengthIn35mmFormat"))),
             lens_info=spec, legacy_key=legacy_key,
+            exposure=_positive(tags.get("ExposureTime")) or _positive(getattr(other, "shutter", 0)),
+            taken=_match(r"(?!0000)\d{4}:\d\d:\d\d \d\d:\d\d:\d\d", tags.get("DateTimeOriginal")),
+            subsecond=_match(r"\d{1,6}", tags.get("SubSecTimeOriginal")),
+            offset=_match(r"[+-]\d\d:\d\d", tags.get("OffsetTimeOriginal")),
         )
         arw = path.suffix.casefold() == ".arw"
         return replace(gear, optics=find_profile(
@@ -157,6 +177,7 @@ class Equipment:
     def exif(self) -> bytes:
         # Construct a clean EXIF tree. Orientation has already been applied to
         # the pixels. GPS, serial numbers, thumbnails and maker notes stay out.
+        # Capture time and shutter speed are kept, as a camera JPEG would.
         tags = ExifTags.Base
         data = Image.Exif()
         if self.make:
@@ -178,6 +199,16 @@ class Equipment:
             detail[tags.FocalLengthIn35mmFilm] = self.equivalent_35mm
         if self.lens_info:
             detail[tags.LensSpecification] = tuple(IFDRational(n) for n in self.lens_info)
+        if self.exposure:
+            shutter = Fraction(self.exposure).limit_denominator(64000)
+            detail[tags.ExposureTime] = IFDRational(shutter.numerator, shutter.denominator)
+        if self.taken:
+            # Galleries sort by this; without it an export is dated by its file time.
+            detail[tags.DateTimeOriginal] = self.taken
+            if self.subsecond:
+                detail[tags.SubsecTimeOriginal] = self.subsecond
+            if self.offset:
+                detail[tags.OffsetTimeOriginal] = self.offset
         if detail:
             data[tags.ExifOffset] = detail
         return data.tobytes() if data else b""

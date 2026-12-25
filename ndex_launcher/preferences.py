@@ -4,6 +4,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
+import subprocess
 import webbrowser
 
 from ndex_launcher import maintenance
@@ -13,6 +14,32 @@ from tkinter import filedialog, messagebox, ttk
 
 from ndex_common import crashlog, nvidia, osenv, performance, preview_cache, settings
 from ndex_common.i18n import _, configured_language
+
+
+DEVICE_NAMES = {"CPU": "CPU", "GPU": "Intel GPU", "CUDA": "NVIDIA CUDA"}
+
+
+def describe_check(report):
+    """One or two lines for the result of maintenance.check_device."""
+    if "exit" in report:
+        return _("The test stopped unexpectedly (exit code {code}). Choose CPU only.").format(code=report["exit"])
+    if "error" in report:
+        return _("Test failed · {reason}").format(reason=report["error"])
+    device = report.get("device", "")
+    name = DEVICE_NAMES.get(device, device)
+    if not report["ok"]:
+        return _("{device}: results differ from the CPU by up to {difference} levels. Choose CPU only.").format(
+            device=name, difference=report.get("difference", "?"))
+    if device == "CPU":
+        text = _("CPU: OK · test frame {seconds:.2f} s").format(seconds=report.get("seconds", 0))
+    else:
+        text = _("{device}: OK · test frame {seconds:.2f} s, CPU {cpu:.2f} s").format(
+            device=name, seconds=report.get("seconds", 0), cpu=report.get("cpu_seconds", 0))
+    skipped = [str(item).split(":")[0] for item in report.get("skipped", ())]
+    if skipped:
+        text += "\n" + _("Not available: {devices}").format(
+            devices=", ".join(DEVICE_NAMES.get(item, item) for item in skipped))
+    return text
 
 
 class Preferences(tk.Toplevel):
@@ -72,6 +99,11 @@ class Preferences(tk.Toplevel):
             "Preview size affects RAW and Frame. Export resolution is unchanged. "
             "Reopen other apps to use the new settings.")).grid(row=8, columnspan=2, sticky="w")
         self.gpu_status.grid(row=9, columnspan=2, sticky="w", pady=(6, 0))
+        self.test = ttk.Button(general, text=_("Test AI denoise device"), command=self.test_device)
+        self.test.grid(row=10, column=0, sticky="w", pady=(8, 0))
+        self.test_result = ttk.Label(general, wraplength=430, justify="left")
+        self.test_result.grid(row=11, columnspan=2, sticky="w", pady=(4, 0))
+        self.test_poll = self.test_process = None
         self.combo(storage, _("Frame disk cache limit"), "disk", self.options("disk", " GiB"))
         info = ttk.Frame(storage)
         info.grid(row=1, columnspan=2, sticky="ew")
@@ -190,6 +222,31 @@ class Preferences(tk.Toplevel):
         self.gpu_status.configure(text=(f"{gpu.name} · {gpu.memory / 2**30:.1f} GiB VRAM"
                                         if gpu else _("No compatible NVIDIA GPU detected.")))
 
+    def test_device(self):
+        """Try the device shown in the list, saved or not."""
+        box, devices = self.inputs["device"]
+        self.test.state(["disabled"])
+        self.test_result.configure(text=_("Testing…"))
+        self.test_future = self.worker.submit(maintenance.check_device, devices[box.current()],
+                                              lambda process: setattr(self, "test_process", process))
+        self.poll_test()
+
+    def poll_test(self):
+        if not self.test_future.done():
+            self.test_poll = self.after(120, self.poll_test)
+            return
+        self.test_poll = self.test_process = None
+        self.test.state(["!disabled"])
+        try:
+            text = describe_check(self.test_future.result())
+        except FileNotFoundError:
+            text = _("NDEX RAW was not found.")
+        except subprocess.TimeoutExpired:
+            text = _("The test did not finish in time.")
+        except OSError as exc:
+            text = str(exc)
+        self.test_result.configure(text=text)
+
     def check_updates(self):
         self.check.state(["disabled"])
         self.check.configure(text=_("Checking…"))
@@ -262,5 +319,9 @@ class Preferences(tk.Toplevel):
             self.after_cancel(self.gpu_poll)
         if self.update_poll:
             self.after_cancel(self.update_poll)
+        if self.test_poll:
+            self.after_cancel(self.test_poll)
+        if self.test_process is not None:
+            self.test_process.kill()  # a closed dialog does not wait for the test
         self.worker.shutdown(wait=False, cancel_futures=True)
         super().destroy()

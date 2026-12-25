@@ -16,7 +16,7 @@ from ndex_raw.canvas import drag_crop, fit_crop
 from ndex_raw.engine import Edit, decode_ai, export
 from ndex_raw.inspect_detail import DetailDialog
 from ndex_raw.recipes import read_recipe, recipe_path, save_recipe
-from ndex_raw.tests.sensor import write_dng
+from ndex_raw.tests.sensor import needs_exiftool, write_dng
 from ndex_raw.window import Window
 
 
@@ -213,6 +213,7 @@ class WindowTests(unittest.TestCase):
                 Edit(crop=crop)
                 self.assertAlmostEqual(crop[2] / crop[3] * 1.5, .8)
 
+    @needs_exiftool
     def test_lens_switches_compare_undo_and_reopen_are_photo_specific(self):
         w = self.w
         distortion = w.lens_buttons["distortion"]
@@ -398,6 +399,7 @@ class WindowTests(unittest.TestCase):
             self.assertEqual(read_recipe(path), edit)
             self.assertFalse(w.edit.ai_denoise)
 
+    @needs_exiftool
     def test_remove_lens_override_and_reapply_camera_without_losing_photo_edits(self):
         w = self.w
         w.apply_profile(1)
@@ -420,6 +422,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(w.edit, Edit(profile="standard"))
         self.assertFalse(recipe_path(self.first).exists())
 
+    @needs_exiftool
     def test_matches_automatically_reuse_only_profile_on_same_zoom_lens(self):
         w = self.w
         reference = export(w.original, Edit(profile="standard", exposure=-.6), self.root / "match.png")

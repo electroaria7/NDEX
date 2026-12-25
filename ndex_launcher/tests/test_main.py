@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import tempfile
+import time
 import tkinter as tk
 import unittest
 from tkinter import ttk
 from types import SimpleNamespace
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from ndex_common.report import JobItem, JobReport
 from ndex_launcher.main import COMPACT_LAYOUT_WIDTH, LauncherApp, uses_compact_card_layout
@@ -270,6 +271,71 @@ class LauncherLanguageTests(unittest.TestCase):
             self.assertTrue(performance.current.fine)
             self.assertEqual(settings.get_section("image_manager")["grid_size"], "large")
             self.assertEqual(settings.get_section("shared")["other"], 7)
+
+    def test_device_test_runs_raw_apart_and_explains_every_outcome(self):
+        import subprocess
+        import sys
+        from ndex_common import i18n, launch
+        from ndex_launcher import maintenance
+        from ndex_launcher.preferences import Preferences, describe_check
+        self.addCleanup(i18n.init, "test", "en")
+        report = {"ok": True, "device": "GPU", "seconds": .31, "cpu_seconds": .54, "difference": 1,
+                  "skipped": ["CUDA: out of memory"]}
+        self.assertEqual(describe_check(report),
+                         "Intel GPU: OK · test frame 0.31 s, CPU 0.54 s\nNot available: NVIDIA CUDA")
+        self.assertEqual(describe_check({"ok": True, "device": "CPU", "seconds": .25}), "CPU: OK · test frame 0.25 s")
+        self.assertIn("up to 300 levels", describe_check({"ok": False, "device": "CUDA", "difference": 300}))
+        self.assertIn("NVIDIA CUDA", describe_check({"ok": False, "device": "CUDA", "difference": 300}))
+        self.assertEqual(describe_check({"ok": False, "error": "CUDA: no device"}), "Test failed · CUDA: no device")
+        self.assertIn("exit code 132", describe_check({"ok": False, "exit": 132}))
+
+        def stand_in(script):  # a process in place of NDEX RAW; its last argument is the report file
+            return lambda app, arguments: ([sys.executable, "-c", script, *arguments], None)
+        write = "import json, pathlib, sys; pathlib.Path(sys.argv[-1]).write_text(json.dumps(%r))"
+        started = []
+        with patch.object(launch, "command", stand_in(write % {"ok": True, "device": "CPU", "seconds": .2})):
+            self.assertEqual(maintenance.check_device("CPU", started.append)["device"], "CPU")
+        self.assertEqual(len(started), 1)
+        with patch.object(launch, "command", stand_in("import sys; sys.exit(7)")):  # ended without a report
+            self.assertEqual(maintenance.check_device("GPU"), {"ok": False, "exit": 7})
+        with patch.object(launch, "command", stand_in(write % ["not", "a", "report"])):
+            self.assertEqual(maintenance.check_device("GPU"), {"ok": False, "exit": 0})
+        with patch.object(launch, "command", stand_in("import time; time.sleep(60)")):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                maintenance.check_device("GPU", started.append, timeout=.5)
+        self.assertIsNotNone(started[-1].returncode)  # the stuck process was ended
+        with patch.object(launch, "command", return_value=None), self.assertRaises(FileNotFoundError):
+            maintenance.check_device("GPU")
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"LOCALAPPDATA": tmp}):
+            app = LauncherApp()
+            self.addCleanup(app.destroy)
+            app.update()
+            dialog = Preferences(app, app._settings_saved)
+            box, devices = dialog.inputs["device"]
+            box.current(devices.index("GPU"))  # tested as shown, without saving
+
+            def wait():
+                deadline = time.time() + 10
+                while dialog.test_poll is not None and time.time() < deadline:
+                    app.update()
+                    time.sleep(.01)
+                return dialog.test_result.cget("text")
+            with patch.object(maintenance, "check_device", return_value=report) as check:
+                dialog.test.invoke()
+                self.assertTrue(dialog.test.instate(["disabled"]))
+                self.assertIn("Intel GPU: OK", wait())
+            self.assertEqual(check.call_args.args[0], "GPU")
+            self.assertTrue(dialog.test.instate(["!disabled"]))
+            for error, text in ((FileNotFoundError("NDEX RAW"), "NDEX RAW was not found."),
+                                (subprocess.TimeoutExpired("raw", 180), "The test did not finish in time.")):
+                with patch.object(maintenance, "check_device", side_effect=error):
+                    dialog.test.invoke()
+                    self.assertEqual(wait(), text)
+            process = SimpleNamespace(kill=MagicMock())
+            dialog.test_process = process
+            dialog.destroy()
+            process.kill.assert_called_once()
 
     def test_selector_lists_system_default_first_and_saves_choice(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"LOCALAPPDATA": tmp}):

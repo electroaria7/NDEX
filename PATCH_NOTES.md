@@ -1,5 +1,16 @@
 # NDEX Patch Notes
 
+## 0.9.11 Beta
+
+- Image Manager keeps fractions of a second in capture times. Bursts sort in shooting order, and **Compare bursts** (B) offers gaps from 0.3 to 5 seconds. A catalog from an older version has its capture times read once more on the next scan; previews, ratings and picks are kept.
+- The compare window loads photos in the background and shows real pixels at **100%**, loading the full resolution when needed. Each pane shows its scale, and RAW files are marked as embedded previews. **Show 4** compares the reference with three candidates. Bursts open four-up.
+- Right-click a detail in the compare window to score the sharpness of the same area in each photo, then use **Sort by sharpness** to bring the sharpest candidates to the front. Scores are relative and compare photos of the same size.
+- RAW exports include the capture time with its fraction and UTC offset, and the shutter speed.
+- Resuming a RAW batch that stopped right after writing a file no longer repeats that photo as `_NDEX_2`.
+- Auto AI denoise now tries NVIDIA CUDA, Intel GPU and CPU in that order. **Test AI denoise device** in Launcher Settings runs a test frame on the selected device in a separate process and compares the result and the time with the CPU.
+- Frame projects store paths relative to the project file as well. If photos are missing, locate their new folder or open the rest. Projects saved by 0.9.10 still open.
+- NVIDIA CUDA was checked on an RTX 3060 Ti under Linux: results match the CPU within one sensor level. On that GPU it was faster than the CPU at 45 MP and slower at 24 MP while other jobs shared the GPU. Windows NVIDIA drivers remain unverified.
+
 ## 0.9.10 Beta
 
 - Experimental NVIDIA CUDA inference for RAW AI denoise. The bundled Bayer model runs offline. Adjust tile size to available VRAM and fall back to CPU in Auto mode.

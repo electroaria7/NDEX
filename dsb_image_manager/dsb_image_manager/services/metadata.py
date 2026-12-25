@@ -52,6 +52,9 @@ class MetadataReader:
             "-j",
             "-SubSecDateTimeOriginal",
             "-DateTimeOriginal",
+            # The date format below drops fractions on every ExifTool version;
+            # this plain digit string keeps bursts in shot order.
+            "-SubSecTimeOriginal",
             "-CreateDate",
             "-MediaCreateDate",
             "-TrackCreateDate",
@@ -147,7 +150,12 @@ class MetadataReader:
         except OSError:
             return metadata
 
-        metadata.capture_datetime = _parse_datetime(exif.get(36867)) or _parse_datetime(exif.get(306))
+        try:
+            detail = exif.get_ifd(0x8769)
+        except (OSError, ValueError, KeyError):
+            detail = {}
+        metadata.capture_datetime = _with_fraction(_parse_datetime(detail.get(36867) or exif.get(36867)),
+                                                   detail.get(37521)) or _parse_datetime(exif.get(306))
         metadata.has_exif = bool(exif)
         return metadata
 
@@ -190,23 +198,32 @@ def _parse_datetime(value: object) -> datetime | None:
         return None
     cleaned = value.strip().replace("T", " ")
     cleaned = re.sub(r"([+-]\d{2}:?\d{2}|Z)$", "", cleaned)
-    cleaned = cleaned.split(".", 1)[0]
+    cleaned, _dot, fraction = cleaned.partition(".")
     for date_format in ("%Y:%m:%d %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S%z"):
         try:
             parsed = datetime.strptime(cleaned, date_format)
-            return parsed.replace(tzinfo=None)
+            return _with_fraction(parsed.replace(tzinfo=None), fraction)
         except ValueError:
             continue
     return None
 
 
+def _with_fraction(moment: datetime | None, digits: object) -> datetime | None:
+    """Add EXIF sub-second digits ("5" is half a second, "05" a twentieth)."""
+    if moment is None or moment.microsecond or isinstance(digits, bool) or digits in (None, ""):
+        return moment
+    text = str(digits).strip()
+    if not text.isdecimal():
+        return moment
+    return moment.replace(microsecond=int(text[:6].ljust(6, "0")))
+
+
 def metadata_from_exiftool_row(row: dict) -> ImageMetadata:
     width, height = _dimensions_from_row(row)
+    original = _first_datetime(row, "SubSecDateTimeOriginal", "DateTimeOriginal")
     return ImageMetadata(
-        capture_datetime=_first_datetime(
+        capture_datetime=_with_fraction(original, row.get("SubSecTimeOriginal")) or _first_datetime(
             row,
-            "SubSecDateTimeOriginal",
-            "DateTimeOriginal",
             "CreateDate",
             "MediaCreateDate",
             "TrackCreateDate",

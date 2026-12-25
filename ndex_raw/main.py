@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -46,7 +47,14 @@ def main(argv=None) -> int:
                       help="Denoise Bayer sensor data with the local neural network")
     mode.add_argument("--no-ai-denoise", action="store_true", help="Disable AI and use saved regular settings")
     parser.add_argument("--no-sharpen", action="store_true", help="Skip automatic sharpening")
+    parser.add_argument("--check-device", choices=performance.DEVICES, metavar="|".join(performance.DEVICES),
+                        help="Denoise a test frame on this device, compare it with the CPU and exit")
+    parser.add_argument("--check-output", type=Path, metavar="FILE", help="Also write the --check-device result here")
     args = parser.parse_args(argv)
+    if args.check_device:
+        return _check_device(args.check_device, args.check_output)
+    if args.check_output:
+        parser.error("--check-output requires --check-device")
     if args.ai_denoise is not None and args.original:
         parser.error("--original cannot be combined with --ai-denoise")
     if args.ai_denoise not in (None, "auto"):
@@ -149,6 +157,25 @@ def main(argv=None) -> int:
         else:
             window.open_paths(paths)
     return app.exec()
+
+
+def _check_device(device, output) -> int:
+    """Report as one line of JSON; 0 when the device matches the CPU, 1 when it cannot run, 2 when it differs."""
+    from ndex_raw import ai
+
+    try:
+        check = ai.check(device)
+        report = dict(ok=check.ok, device=check.device, seconds=round(check.seconds, 3),
+                      cpu_seconds=round(check.cpu_seconds, 3), difference=check.difference, limit=check.limit,
+                      megapixels=check.megapixels, skipped=list(check.skipped))
+    except Exception as exc:  # a driver may fail in ways no list of errors covers
+        report = dict(ok=False, error=str(exc) or type(exc).__name__)
+    text = json.dumps(report, ensure_ascii=False)
+    if output:
+        output.write_text(text, encoding="utf-8")
+    if sys.stdout:
+        print(text)
+    return 0 if report["ok"] else 1 if "error" in report else 2
 
 
 if __name__ == "__main__":

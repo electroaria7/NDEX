@@ -304,7 +304,7 @@ class WorkspaceController(QObject):
         if project is None:
             self.state.replace_sources(sources)
         elif not project.apply(self.state, sources):
-            self.errorOccurred.emit(_("Could not restore all project photos. Reconnect the source drive."))
+            self.errorOccurred.emit(_("Could not open the project photos."))
             self._emit_busy()
             return
         if status:

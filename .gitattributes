@@ -1,1 +1,3 @@
 build/linux/* text eol=lf
+# The GPU kernel is loaded as bytes: keep the packaged file identical on every checkout.
+*.ptx -text

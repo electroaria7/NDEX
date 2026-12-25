@@ -13,7 +13,7 @@ from ndex_raw.engine import Edit
 from ndex_raw.equipment import Equipment
 from ndex_raw.main import main
 from ndex_raw.profiles import Calibration
-from ndex_raw.tests.sensor import write_dng
+from ndex_raw.tests.sensor import needs_exiftool, write_dng
 
 
 class BatchTests(unittest.TestCase):
@@ -99,6 +99,7 @@ class BatchTests(unittest.TestCase):
         handoff = manifest.load_manifest(Path(launch.call_args.args[1][-1]))
         self.assertEqual([item["path"] for item in handoff["items"]], list(map(str, paths)))
 
+    @needs_exiftool
     def test_ai_and_defaults_per_photo(self):
         gear = engine.read_equipment(self.paths[0])
         recipes.save_default(gear.camera_key, Edit(profile="standard"))

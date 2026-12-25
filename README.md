@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-**0.9.10 Beta · development build**
+**0.9.11 Beta · development build**
 
 Desktop tools for Windows and Linux: backup → select → extract masters → develop RAW → frame & export.
 
@@ -14,20 +14,20 @@ This is a **public beta**, not a 1.0 product. EXEs are unsigned, so Windows Smar
 
 - Build targets include a Windows installer, portable ZIP and experimental Linux x86-64 archive. [Published releases](https://github.com/electroaria7/NDEX/releases)
 - GitHub tags `v1.0.0` and `v1.0.1` were this same beta line with a premature stable number. Historical downloads, including `v0.9.6`, remain available separately.
-- If `NDEX_Setup_1.0.1.exe` is already installed, uninstall it before installing `0.9.10`. Windows treats `0.9.10` as older than `1.0.1`.
+- If `NDEX_Setup_1.0.1.exe` is already installed, uninstall it before installing `0.9.11`. Windows treats `0.9.11` as older than `1.0.1`.
 - Changelog: [PATCH_NOTES.md](PATCH_NOTES.md).
 
 ## Quick start
 
-**What's new in 0.9.10**
+**What's new in 0.9.11**
 
-- Experimental NVIDIA CUDA for RAW AI denoising on Windows and Linux. Launcher settings show the detected NVIDIA device and VRAM. Auto tries CUDA when available, otherwise Intel GPU, then retries on CPU if the GPU fails. Explicit selections never switch devices. Requires compute capability 6.0+ and a driver that can load PTX 8.2 generated with CUDA 12.2.
-- Open **Job Results** in Launcher to recover interrupted RAW batches. Retry the latest job and locate missing folders if a drive has moved. Check filenames before continuing. Frame receives all available PNGs from that batch, including earlier successes.
-- **Save CSV** includes every item reported by new jobs. The on-screen list shows up to 500 successful entries per status. Older sampled reports retain their original limits.
-- Use Frame’s **Project** menu to save or open a `.ndexframe` file with source paths, photo layouts, framing and output settings. Keep the photos separately. Direct launch and **Continue** for the same session use the autosave. **Start Fresh** opens an empty workspace.
-- Press **B** in Image Manager to compare bursts from the visible list. Shots must have capture times, the same folder and camera model, and gaps of at most one second. Press **C** for a manual comparison.
-- Press **Shift+Y** in RAW to cycle before, after and split views. Double-click to center the divider. Sync exposure independently of tones, and crop independently of straightening.
-- Use Launcher **Settings → Backup and updates** to check GitHub on demand or transfer language, performance and RAW/Frame presets in JSON. Existing presets are kept. Install optional languages first. Photos, per-photo edits, cache paths and job history are excluded.
+- Image Manager keeps fractions of a second in capture times, so bursts sort in shooting order. Press **B** and choose the longest gap between shots, from 0.3 to 5 seconds. The first scan of a folder catalogued by an older version reads the capture times once more; previews, ratings and picks are kept.
+- The compare window opens at once and loads photos in the background. **100%** or a double-click shows real pixels, loaded when needed; every pane shows its scale. A RAW file shows its embedded preview and says so. **Show 4** puts the reference and three candidates side by side, and a burst opens that way.
+- Right-click a detail in the compare window to measure the sharpness of the same area in each photo. The sharpest scores 100. **Sort by sharpness** measures every photo of the comparison and puts the sharpest candidates first. Scores compare photos of the same size only.
+- RAW exports carry the capture time, its fraction and UTC offset, and the shutter speed in EXIF.
+- A RAW batch that stopped right after writing a file no longer writes that photo again as `_NDEX_2` when resumed.
+- Auto AI denoise tries NVIDIA CUDA, then Intel GPU, then CPU. **Settings → Test AI denoise device** in Launcher denoises a test frame on the selected device in a separate process, compares the result with the CPU and shows both times.
+- Frame projects also store photo paths relative to the project file, so a project and its photos can move together. When photos are missing, locate the folder they moved to or open the rest.
 
 **Language and performance**
 
@@ -41,12 +41,12 @@ Cancellation takes effect after the current file's copy, verification, or render
 
 **Windows package (recommended)**
 
-1. Locate the Windows portable package `NDEX_v0.9.10.zip`.
+1. Locate the Windows portable package `NDEX_v0.9.11.zip`.
 2. Unzip the folder. Keep `Apps\` together.
 3. Double-click `NDEX_Launcher.exe`.
 4. Use the five cards: **1. Backup** → **2. Select & Rate** → **3. Extract** → **4. Develop RAW** → **5. Frame & Export**.
 
-**Installed (`NDEX_Setup_0.9.10.exe`)**
+**Installed (`NDEX_Setup_0.9.11.exe`)**
 
 1. Run the installer. The verified default path on 64-bit Windows is `C:\Program Files (x86)\NDEX`; you can choose another folder during setup.
 2. Open **NDEX Launcher** from the Start menu or the desktop icon.
@@ -59,8 +59,8 @@ For 64-bit x86 distributions with glibc 2.35 or newer, such as Ubuntu 22.04 and 
 1. Download and unpack the archive, then start the Launcher:
 
    ```bash
-   tar xzf NDEX_v0.9.10-linux-x86_64.tar.gz
-   ./NDEX_v0.9.10-linux-x86_64/NDEX_Launcher
+   tar xzf NDEX_v0.9.11-linux-x86_64.tar.gz
+   ./NDEX_v0.9.11-linux-x86_64/NDEX_Launcher
    ```
 
 2. Keep the folder together: the apps share `_internal`.
@@ -138,7 +138,7 @@ Shared settings `frame` section: `%LOCALAPPDATA%\NDEX\config\settings.json`
 ## Package layout
 
 ```
-NDEX_v0.9.10\                  also installed as C:\Program Files\NDEX\
+NDEX_v0.9.11\                  also installed as C:\Program Files\NDEX\
   NDEX_Launcher.exe           start here
   SHA256SUMS.txt
   Apps\
@@ -171,7 +171,7 @@ powershell -ExecutionPolicy Bypass -File .\build_all.ps1
 powershell -ExecutionPolicy Bypass -File .\build_all.ps1 -Installer
 ```
 
-Output: `release\NDEX_v0.9.10\` (portable package) and `release\NDEX_Setup_0.9.10.exe`.
+Output: `release\NDEX_v0.9.11\` (portable package) and `release\NDEX_Setup_0.9.11.exe`.
 
 The Linux package is built in the container from `build/linux/Dockerfile`; CI does the same on every pull request.
 

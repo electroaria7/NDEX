@@ -350,7 +350,7 @@ class Catalog:
             str(record.display_source) if record.display_source else None,
             str(record.proxy_path) if record.proxy_path else None,
             str(record.thumbnail_path) if record.thumbnail_path else None,
-            _dt_to_text(record.capture_datetime),
+            _dt_to_text(record.capture_datetime, exact=True),
             _dt_to_text(record.file_modified_datetime),
             record.camera_model,
             record.lens_model,
@@ -415,8 +415,14 @@ def record_from_row(row: sqlite3.Row) -> ImageRecord:
     )
 
 
-def _dt_to_text(value: datetime | None) -> str | None:
-    return value.isoformat(timespec="seconds") if value else None
+def _dt_to_text(value: datetime | None, exact: bool = False) -> str | None:
+    """ISO text in whole seconds. exact keeps a fraction, for capture times within a burst.
+
+    File times stay in whole seconds: their text decides whether a file changed, and a
+    RAW and its JPEG written in the same second must still sort as one moment."""
+    if not value:
+        return None
+    return value.isoformat(timespec="microseconds" if exact and value.microsecond else "seconds")
 
 
 def _text_to_dt(value: str | None) -> datetime | None:

@@ -25,16 +25,24 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.lock
+      # A 3.10 run of 0.9.10 died with "Illegal instruction" in the first RAW AI
+      # test and passed on retry. Record the processor and, on a native crash,
+      # the Python stack, so the next one can be traced to a library.
+      - name: Describe the runner
+        shell: pwsh
+        run: |
+          (Get-CimInstance Win32_Processor).Name
+          python -c "import numpy, rawpy, openvino; print('numpy', numpy.__version__, 'rawpy', rawpy.__version__, 'openvino', openvino.__version__)"
       - name: Run unit tests
         shell: bash
         run: |
           set -euo pipefail
-          python -m unittest discover -s tests -v
-          python -m unittest discover -s dsb_image_manager/tests -v
-          python -m unittest discover -s ndex_auto_selector/tests -v
-          python -m unittest discover -s ndex_launcher/tests -v
-          python -m unittest discover -s ndex_raw/tests -v
-          python -m unittest discover -s ndex_frame/tests -v
+          python -X faulthandler -m unittest discover -s tests -v
+          python -X faulthandler -m unittest discover -s dsb_image_manager/tests -v
+          python -X faulthandler -m unittest discover -s ndex_auto_selector/tests -v
+          python -X faulthandler -m unittest discover -s ndex_launcher/tests -v
+          python -X faulthandler -m unittest discover -s ndex_raw/tests -v
+          python -X faulthandler -m unittest discover -s ndex_frame/tests -v
 
   linux:
     # Tests the source, then builds and runs the portable package.
@@ -52,9 +60,10 @@ jobs:
           docker run --rm -v "$PWD:/work" ndex-linux bash -c '
             set -e
             git config --global --add safe.directory /work
+            grep -m1 "model name" /proc/cpuinfo
             for suite in tests dsb_image_manager/tests ndex_auto_selector/tests ndex_launcher/tests ndex_raw/tests ndex_frame/tests; do
               QT_QPA_PLATFORM=offscreen xvfb-run -a -s "-screen 0 1600x1000x24" \
-                sh -c "openbox & exec python3 -m unittest discover -s $suite -v"
+                sh -c "openbox & exec python3 -X faulthandler -m unittest discover -s $suite -v"
             done'
       - name: Build and check the package
         run: |
