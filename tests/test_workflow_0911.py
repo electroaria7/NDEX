@@ -38,7 +38,8 @@ class WorkflowTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        # Resolved, as Frame's importer spells its photos: a CI temp folder has a short name.
+        self.root = Path(tmp.name).resolve()
         env = patch.dict(os.environ, LOCALAPPDATA=tmp.name)
         env.start()
         self.addCleanup(env.stop)
@@ -186,6 +187,8 @@ class WorkflowTests(unittest.TestCase):
         found = loaded.relocated(new)
         self.assertEqual(found.paths[:2], [new / "a.png", new / "sub" / "b.png"])
         self.assertEqual(found.missing(), [old / "sub" / "c.png"])
+        # Another spelling of the folder gives the same photos, so the importer's paths still match.
+        self.assertEqual(loaded.relocated(new / "sub" / "..").paths, found.paths)
         rest = found.without(found.missing())
         self.assertEqual((rest.paths, rest.selected), ([new / "a.png", new / "sub" / "b.png"], new / "sub" / "b.png"))
         self.assertIsNone(loaded.without(loaded.paths))

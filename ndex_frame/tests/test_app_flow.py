@@ -150,7 +150,8 @@ class AppFlowTests(unittest.TestCase):
 
             setIcon = setWindowTitle = setInformativeText = lambda self, value: None
 
-        old, new = self.root / "old", self.root / "new"
+        old, new = self.root.resolve() / "old", self.root.resolve() / "new"  # as the importer spells them
+        chosen = new / ".." / "new"  # a dialog may spell the folder another way, as on a mapped drive
         old.mkdir()
         for name in ("a.png", "b.png"):
             Image.new("RGB", (72, 48), "red").save(old / name)
@@ -162,7 +163,7 @@ class AppFlowTests(unittest.TestCase):
         old.rename(new)
         self.window.set_interactive_dialogs(True)
         with patch("ndex_frame.ui.main_window.QMessageBox", Box), \
-                patch("ndex_frame.ui.main_window.QFileDialog.getExistingDirectory", return_value=str(new)) as ask:
+                patch("ndex_frame.ui.main_window.QFileDialog.getExistingDirectory", return_value=str(chosen)) as ask:
             Box.answers = [QMessageBox.StandardButton.Cancel]
             self.window.restore_project(saved)
             self.assertEqual(state.sources[0].path.parent, old)

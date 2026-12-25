@@ -65,7 +65,9 @@ class Project:
             options = [folder / path.name]
             if root is not None:
                 options.insert(0, folder / path.relative_to(root))
-            match = next((c for c in options if c.is_file() and c not in found.values()), None)
+            # Spelled as the importer spells its photos, or the layout would not match them:
+            # a mapped drive, a junction or a short name resolves to another path.
+            match = next((r for r in (c.resolve() for c in options if c.is_file()) if r not in found.values()), None)
             if match is not None:
                 found[path] = match
         return self._moved(found)
