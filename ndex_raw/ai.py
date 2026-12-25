@@ -6,6 +6,7 @@ from concurrent.futures import CancelledError
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+import time
 
 import numpy as np
 
@@ -24,6 +25,22 @@ class Result:
     pixels: np.ndarray
     amount: int
     device: str
+
+
+@dataclass(frozen=True)
+class Check:
+    """One test frame denoised on a device and on the CPU."""
+    device: str
+    seconds: float
+    cpu_seconds: float
+    difference: int  # largest sample difference from the CPU result
+    limit: int
+    megapixels: float
+    skipped: tuple = ()  # "device: reason" for every device that was tried first and failed
+
+    @property
+    def ok(self):
+        return self.difference <= self.limit
 
 
 def mix(original, filtered, amount):
@@ -162,6 +179,54 @@ def _tiles(mosaic, black, white, gain, device, progress, model, size):
     return output[:h, :w]
 
 
+def _targets(device):
+    """Devices to try in order, and the single device when one was chosen."""
+    if device is None:
+        device = performance.current.device
+    if device and device != "auto":
+        return (device,), device
+    # A laptop can have both an NVIDIA and an Intel GPU: try each before the CPU.
+    return (("CUDA", "GPU", "CPU") if nvidia.best_device() else ("GPU", "CPU")), None
+
+
+def check(device="auto"):
+    """Denoise a synthetic frame on the device a photo would use and compare it with the CPU.
+
+    Raises RuntimeError when a chosen device cannot run. Runs after the first are timed, so
+    that loading the model is left out, as it is for every photo after the first."""
+    rng = np.random.default_rng(11)
+    h, w = 1210, 1818  # six tiles, with edges that are not tile multiples
+    light = np.linspace(.3, 1, h, dtype=np.float32)[:, None] * np.linspace(150, 9000, w, dtype=np.float32)
+    noise = rng.standard_normal((h, w), dtype=np.float32) * np.sqrt(light) * 1.6
+    black, white = np.full(4, 512, np.float32), 16383
+    mosaic = np.clip(np.rint(512 + light + noise), 0, white).astype(np.uint16)
+    gain = _estimate(mosaic, black, white, 3200)[0]
+
+    def run(target):
+        result = _filter(mosaic, black, white, gain, target, None)
+        times = []
+        for _again in range(2):
+            start = time.perf_counter()
+            _filter(mosaic, black, white, gain, target, None)
+            times.append(time.perf_counter() - start)
+        return result.astype(np.int32), min(times)
+
+    targets, chosen = _targets(device)
+    skipped = []
+    for target in targets:
+        try:
+            result, seconds = run(target)
+            break
+        except (ImportError, OSError, RuntimeError, ValueError, MemoryError) as exc:
+            if chosen or target == "CPU":
+                raise RuntimeError(f"{target}: {exc}") from exc
+            skipped.append(f"{target}: {exc}")
+    reference, cpu_seconds = (result, seconds) if target == "CPU" else run("CPU")
+    # Half-precision GPU arithmetic may move a sample by a level or two; a faulty driver moves it by hundreds.
+    return Check(target, seconds, cpu_seconds, int(np.abs(result - reference).max()), 16,
+                 round(h * w / 1e6, 1), tuple(skipped))
+
+
 def apply(raw, iso, progress=None, *, device=None):
     """Replace only a newly opened LibRaw buffer, after all the tiles succeed."""
     if not supported(raw):
@@ -175,14 +240,7 @@ def apply(raw, iso, progress=None, *, device=None):
     gain, amount = _estimate(mosaic, black, white, iso)
     if not gain:
         return 0, ""
-    if device is None:
-        device = performance.current.device
-    if device == "auto":
-        device = None
-    if device:
-        targets = (device,)
-    else:
-        targets = ("CUDA", "CPU") if nvidia.best_device() else ("GPU", "CPU")
+    targets, device = _targets(device)
     for target in targets:
         try:
             result = _filter(mosaic, black, white, gain, target, progress)

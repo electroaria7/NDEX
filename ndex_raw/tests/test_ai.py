@@ -1,6 +1,9 @@
 """Exercise the actual model and the complete RAW/CLI paths without model downloads."""
 from concurrent.futures import CancelledError
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
+import io
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -53,9 +56,51 @@ class AITests(unittest.TestCase):
                 with self.assertRaises(CancelledError):
                     ai.apply(raw, 6400, device="auto")
                 self.assertEqual(run.call_count, 1)
-            with patch.object(ai, "_filter", side_effect=[MemoryError(), original]) as run:
+            with patch.object(ai, "_filter", side_effect=[MemoryError(), RuntimeError("no Intel GPU"), original]) as run:
                 self.assertEqual(ai.apply(raw, 6400, device="auto")[1], "CPU")
-                self.assertEqual([c.args[4] for c in run.call_args_list], ["CUDA", "CPU"])
+                self.assertEqual([c.args[4] for c in run.call_args_list], ["CUDA", "GPU", "CPU"])
+            with patch.object(ai, "_filter", side_effect=[MemoryError(), original]) as run:
+                self.assertEqual(ai.apply(raw, 6400, device="auto")[1], "GPU")
+
+    def test_device_check_compares_with_the_cpu_and_reports_what_auto_would_use(self):
+        work = Path(tempfile.mkdtemp(dir=self.source.parent))
+        with patch.object(ai.nvidia, "best_device", return_value=None), \
+                patch.object(ai, "_compile", side_effect=RuntimeError("unavailable")):
+            with self.assertRaisesRegex(RuntimeError, "CPU: unavailable"):
+                ai.check("CPU")
+        cpu = ai.check("CPU")
+        self.assertEqual((cpu.device, cpu.difference, cpu.skipped, cpu.ok), ("CPU", 0, (), True))
+        self.assertEqual(cpu.seconds, cpu.cpu_seconds)
+        self.assertGreater(cpu.seconds, 0)
+
+        def faulty(drift):  # stands in for the network: only the differences between devices matter here
+            def run(mosaic, black, white, gain, device, progress):
+                if device == "CUDA":
+                    raise MemoryError("out of memory")
+                return mosaic + drift if device == "GPU" else mosaic
+            return run
+
+        with patch.object(ai.nvidia, "best_device", return_value=object()), redirect_stdout(io.StringIO()) as printed:
+            with patch.object(ai, "_filter", side_effect=faulty(1)):
+                auto = ai.check("auto")
+                self.assertEqual((auto.device, auto.difference, auto.ok), ("GPU", 1, True))
+                self.assertEqual(auto.skipped, ("CUDA: out of memory",))
+                with self.assertRaisesRegex(RuntimeError, "CUDA: out of memory"):
+                    ai.check("CUDA")  # a chosen device is never replaced
+                self.assertEqual(main(["--check-device", "CUDA", "--check-output", str(work / "cuda.json")]), 1)
+                self.assertEqual(json.loads((work / "cuda.json").read_text(encoding="utf-8")),
+                                 {"ok": False, "error": "CUDA: out of memory"})
+                self.assertEqual(main(["--check-device", "auto", "--check-output", str(work / "auto.json")]), 0)
+                report = json.loads((work / "auto.json").read_text(encoding="utf-8"))
+                self.assertEqual([report[key] for key in ("ok", "device", "difference", "skipped")],
+                                 [True, "GPU", 1, ["CUDA: out of memory"]])
+            with patch.object(ai, "_filter", side_effect=faulty(300)):  # a driver that computes something else
+                self.assertFalse(ai.check("GPU").ok)
+                self.assertEqual(main(["--check-device", "GPU", "--check-output", str(work / "gpu.json")]), 2)
+                self.assertEqual(json.loads((work / "gpu.json").read_text(encoding="utf-8"))["difference"], 300)
+        self.assertEqual(json.loads(printed.getvalue().splitlines()[-1])["difference"], 300)  # also on stdout
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            main(["--check-output", str(work / "alone.json")])
 
     def test_cuda_tile_sizes_have_the_same_boundaries(self):
         from ndex_raw.cuda import tile_size

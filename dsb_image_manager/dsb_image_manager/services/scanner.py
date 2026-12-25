@@ -23,6 +23,8 @@ FIRST_CHUNK = 20
 CHUNK = 100
 BATCH_RECORDS = 100
 BATCH_SECONDS = 0.2
+# Raise when a rescan must read capture times again. 2: sub-second times.
+METADATA_VERSION = "2"
 
 
 class ScanCancelled(Exception):
@@ -77,6 +79,7 @@ class ImageScanner:
                 exc.listed, exc.total, exc.catalog_path = len(saved), len(paths), catalog_path
                 raise
             _check_cancelled(cancel_event)
+            catalog.set_setting("metadata_version", METADATA_VERSION)
             catalog.remove_missing_under(source_dir, {record.file_path for record in saved}, recursive=recursive)
             catalog.set_setting("last_opened_folder", str(source_dir))
         finally:
@@ -96,6 +99,11 @@ class ImageScanner:
     ) -> None:
         total = len(paths)
         known = catalog.records_by_path()
+        if not known:
+            # Every row of a new catalog is read by this version, also when the scan is cancelled.
+            catalog.set_setting("metadata_version", METADATA_VERSION)
+        # Rows saved by an older version keep their previews but not their truncated times.
+        stale_times = catalog.get_setting("metadata_version") != METADATA_VERSION
         pending: list[ImageRecord] = []
         last_flush = time.monotonic()
 
@@ -129,7 +137,7 @@ class ImageScanner:
                     for path in chunk
                     if str(path) in known and self._reusable(known[str(path)], stats[path])
                 }
-                to_read = [path for path in chunk if path not in reusable]
+                to_read = [path for path in chunk if stale_times or path not in reusable]
                 if progress_callback:
                     progress_callback(done, total, chunk[0])
                 metadata_by_path = self.metadata_reader.read_batch(to_read) if to_read else {}
@@ -149,6 +157,9 @@ class ImageScanner:
                             pair_group_id=_pair_group_id(path),
                             pair_status=pair_status.get(path, "unknown"),
                         )
+                        fresh = metadata_by_path.get(path)
+                        if fresh is not None and fresh.capture_datetime is not None:
+                            record = replace(record, capture_datetime=fresh.capture_datetime)
                     else:
                         record = self._build_record(
                             path, metadata_by_path.get(path), cache, pair_status.get(path, "unknown"), stats[path],

@@ -67,6 +67,8 @@ PREVIEW_BACKGROUNDS = {
     "Light Gray": "#d1d5db",
 }
 VIEW_MODES = ("list", "grid")
+# Longest pause, in seconds, between two shots of one burst.
+BURST_GAPS = (0.3, 0.5, 1, 2, 5)
 # Column headings are translated when the list is built (see _column_label).
 TREE_COLUMNS = {
     "state": {"label": "", "sort_key": "pick_status", "width": 24, "minwidth": 24, "stretch": False,
@@ -2456,19 +2458,31 @@ class ImageManagerApp(tk.Tk):
 
         if self._active_job:
             return
-        groups = burst_groups(self.records)
-        if not groups:
-            messagebox.showinfo(NDEX_IMAGE_MANAGER_TITLE, _("No bursts found within one second of each other."),
+        if not any(row.capture_datetime for row in self.records):
+            messagebox.showinfo(NDEX_IMAGE_MANAGER_TITLE, _("No photos with a capture time are listed."),
                                 parent=self)
             return
+        try:
+            stored = float(get_section(SETTINGS_SECTION).get("burst_gap", 1))
+        except (OSError, TypeError, ValueError):
+            stored = 1
+        gaps = {_("{seconds} s").format(seconds=f"{gap:g}"): gap for gap in BURST_GAPS}
+        gap_label = tk.StringVar(value=next((k for k, v in gaps.items() if v == stored), _("{seconds} s").format(seconds="1")))
+        groups = []
         dialog = tk.Toplevel(self)
         dialog.title(_("Compare bursts…"))
         dialog.transient(self)
         body = ttk.Frame(dialog, padding=14)
         body.pack(fill="both", expand=True)
-        ttk.Label(body, text=_("Same folder and camera · up to 1 s between shots")).pack(anchor="w", pady=6)
+        options = ttk.Frame(body)
+        options.pack(fill="x", pady=(0, 6))
+        ttk.Label(options, text=_("Same folder and camera · longest gap between shots")).pack(side="left")
+        choice = ttk.Combobox(options, textvariable=gap_label, values=list(gaps), state="readonly", width=7)
+        choice.pack(side="left", padx=(8, 0))
+        status = ttk.Label(body)
+        status.pack(anchor="w", pady=(0, 6))
         view = ttk.Treeview(body, columns=("time", "start", "count"), show="headings", selectmode="browse")
-        for key, label, width in (("time", _("Capture time"), 154), ("start", _("First photo"), 230),
+        for key, label, width in (("time", _("Capture time"), 170), ("start", _("First photo"), 230),
                                   ("count", _("Shots"), 68)):
             view.heading(key, text=label)
             view.column(key, width=width)
@@ -2476,23 +2490,41 @@ class ImageManagerApp(tk.Tk):
         scroll.pack(side="right", fill="y")
         view.configure(yscrollcommand=scroll.set)
         view.pack(fill="both", expand=True)
-        selected = "0"
-        for i, group in enumerate(groups):
-            view.insert("", "end", iid=str(i), values=(group[0].capture_datetime.strftime("%Y-%m-%d %H:%M:%S"),
-                                                       group[0].file_path.name, len(group)))
-            if self.current_record and any(r.pair_group_id == self.current_record.pair_group_id for r in group):
-                selected = str(i)
-        view.selection_set(selected)
-        view.see(selected)
+
+        def fill(event=None):
+            gap = gaps[gap_label.get()]
+            groups[:] = burst_groups(self.records, gap)
+            view.delete(*view.get_children())
+            selected = "0"
+            for i, group in enumerate(groups):
+                first = group[0].capture_datetime
+                stamp = first.strftime("%Y-%m-%d %H:%M:%S") + (f".{first.microsecond // 10000:02d}" if first.microsecond else "")
+                view.insert("", "end", iid=str(i), values=(stamp, group[0].file_path.name, len(group)))
+                if self.current_record and any(r.pair_group_id == self.current_record.pair_group_id for r in group):
+                    selected = str(i)
+            status.configure(text=ngettext("{count} burst", "{count} bursts", len(groups)).format(count=len(groups))
+                             if groups else _("No bursts found within {seconds} s of each other.").format(seconds=f"{gap:g}"))
+            compare_button.configure(state="normal" if groups else "disabled")
+            if groups:
+                view.selection_set(selected)
+                view.see(selected)
+            if event is not None:
+                try:
+                    update_section(SETTINGS_SECTION, {"burst_gap": gap})
+                except OSError:
+                    pass
 
         def compare(event=None):
             if not view.selection():
                 return
             rows = groups[int(view.selection()[0])]
             dialog.destroy()
-            Comparison(self, rows[0], rows[1:], 0)
+            Comparison(self, rows[0], rows[1:], 0, count=4)  # a burst is judged side by side
 
-        ttk.Button(body, text=_("Compare photos"), command=compare).pack(anchor="e", pady=(10, 0))
+        compare_button = ttk.Button(body, text=_("Compare photos"), command=compare)
+        compare_button.pack(anchor="e", pady=(10, 0))
+        choice.bind("<<ComboboxSelected>>", fill)
+        fill()
         view.bind("<Double-1>", compare)
         view.bind("<Return>", compare)
         dialog.bind("<Escape>", lambda event: dialog.destroy())

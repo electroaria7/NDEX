@@ -38,27 +38,34 @@ _DIST_SUBDIRS = (
 )
 
 
-def launch_app(app_key: str, extra_args: list[str] | tuple[str, ...] = ()) -> bool:
-    """Start another NDEX app detached. Returns True when a launch was attempted."""
+def command(app_key: str, extra_args: list[str] | tuple[str, ...] = ()) -> tuple[list[str], str | None] | None:
+    """Command line and working folder that start another NDEX app, or None when it is not installed."""
     exe_name, module_name = APP_COMMANDS[app_key]
 
     executable = _find_executable(exe_name)
     if executable is not None:
-        subprocess.Popen([str(executable), *extra_args], close_fds=True)
-        return True
+        return [str(executable), *extra_args], None
 
     if getattr(sys, "frozen", False):
-        return False
+        return None
 
     repo_root = _repo_root()
     if repo_root is not None:
-        subprocess.Popen(
-            [sys.executable, "-m", module_name, *extra_args],
-            cwd=str(repo_root),
-            close_fds=True,
-        )
-        return True
-    return False
+        return [sys.executable, "-m", module_name, *extra_args], str(repo_root)
+    return None
+
+
+def launch_app(app_key: str, extra_args: list[str] | tuple[str, ...] = ()) -> bool:
+    """Start another NDEX app detached. Returns True when a launch was attempted."""
+    found = command(app_key, extra_args)
+    if found is None:
+        return False
+    arguments, folder = found
+    if folder is None:
+        subprocess.Popen(arguments, close_fds=True)
+    else:
+        subprocess.Popen(arguments, cwd=folder, close_fds=True)
+    return True
 
 
 def _candidate_names(exe_name: str) -> tuple[str, ...]:

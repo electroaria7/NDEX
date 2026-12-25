@@ -248,14 +248,13 @@ class GridAppTests(unittest.TestCase):
         self.app.open_compare()
         view = next(w for w in self.app.winfo_children() if isinstance(w, Comparison))
         self.addCleanup(view.destroy)
-        pump(self.app, .2)
+        self.assertTrue(pump(self.app, 5, lambda: all(view.photos)))  # photos are decoded off the UI thread
         self.assertEqual([view.record(i).id for i in (0, 1)],
                          [int(self.rows()[i]) for i in (2, 5)])
         view.set_zoom(2)
         view.move(1)
-        pump(self.app, .2)
+        self.assertTrue(pump(self.app, 5, lambda: all(view.photos)))
         self.assertEqual(view.record(0).id, int(self.rows()[2]))
-        self.assertTrue(all(view.photos))
         view.mark(1, 4)
         view.mark(0, "Pick")
         self.assertEqual(view.record(1).rating, 4)

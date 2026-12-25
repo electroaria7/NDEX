@@ -1,9 +1,15 @@
 import numpy as np
 from PIL import Image, TiffImagePlugin
+import unittest
+
+from ndex_raw.equipment import exiftool
+
+# Camera and lens names come from ExifTool; Linux source checkouts use the installed one.
+needs_exiftool = unittest.skipUnless(exiftool(), "ExifTool is not installed")
 
 
 def write_dng(path, *, make="NDEX", model="Test sensor", lens="", focal=50, aperture=5.6,
-              fringes=False, iso=0, noisy=False):
+              fringes=False, iso=0, noisy=False, taken="", subsecond="", shutter=0):
     # An uncompressed RGGB sensor pattern with no embedded JPEG or thumbnail.
     tags = TiffImagePlugin.ImageFileDirectory_v2()
     for number, kind, value in (
@@ -24,6 +30,12 @@ def write_dng(path, *, make="NDEX", model="Test sensor", lens="", focal=50, aper
         })
     if iso:
         exif[34855] = iso
+    if taken:
+        exif[36867] = taken
+    if subsecond:
+        exif[37521] = subsecond
+    if shutter:
+        exif[33434] = TiffImagePlugin.IFDRational(*shutter)
     if exif:
         tags[34665] = exif
     if fringes:

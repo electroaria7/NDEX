@@ -18,7 +18,7 @@ from ndex_raw.main import main
 from ndex_raw.recipes import (
     camera_profile_path, equipment_default, initial_edit, recipe_path, save_default, save_recipe,
 )
-from ndex_raw.tests.sensor import write_dng
+from ndex_raw.tests.sensor import needs_exiftool, write_dng
 
 
 class EquipmentTests(unittest.TestCase):
@@ -87,6 +87,7 @@ class EquipmentTests(unittest.TestCase):
         self.assertTrue(gear.lens_key)
         self.assertEqual((gear.focal_length, gear.aperture), (50, 2))
 
+    @needs_exiftool
     def test_camera_lens_and_shot_values_survive_both_encoders_without_private_metadata(self):
         original = self.root / "카메라 원본.dng"
         write_dng(original, lens="Zoom 24-70mm", focal=35, aperture=2.8)
@@ -116,6 +117,7 @@ class EquipmentTests(unittest.TestCase):
                 np.testing.assert_array_equal(data[:, :, :3], engine.render(pixels, edit, bits=16))
         self.assertEqual(original.read_bytes(), before)
 
+    @needs_exiftool
     def test_cli_uses_correct_profile_and_respects_original_and_manual_overrides(self):
         path = self.root / "camera.dng"
         write_dng(path, lens="NDEX prime")

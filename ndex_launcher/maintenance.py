@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import re
+import subprocess
+import tempfile
 from urllib.request import Request, urlopen
 
-from ndex_common import performance, settings
+from ndex_common import launch, performance, settings
 from ndex_common.i18n import _
 from ndex_common.jsonio import write_json_atomic
 from ndex_common.locking import file_lock
@@ -34,6 +37,37 @@ def check_updates():
                       headers={"User-Agent": "NDEX/" + NDEX_VERSION})
     with urlopen(request, timeout=8) as response:
         return newer_release(json.loads(response.read(4_000_000)))
+
+
+def check_device(device, started=None, timeout=180):
+    """Let NDEX RAW denoise a test frame on a device and compare it with the CPU.
+
+    RAW runs as its own process: a faulty GPU driver can end it, not the Launcher.
+    Returns RAW's report, or {"ok": False, "exit": code} when it ended without one."""
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder) / "check.json"
+        found = launch.command("raw", ["--check-device", device, "--check-output", str(output)])
+        if found is None:
+            raise FileNotFoundError("NDEX RAW")
+        arguments, working = found
+        process = subprocess.Popen(arguments, cwd=working, close_fds=True, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if started:
+            started(process)
+        try:
+            code = process.wait(timeout)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+            raise
+        try:
+            report = json.loads(output.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            report = None
+    if isinstance(report, dict) and isinstance(report.get("ok"), bool):
+        return report
+    return {"ok": False, "exit": code}
 
 
 def _raw_presets():

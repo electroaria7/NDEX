@@ -13,7 +13,7 @@ from ndex_raw.engine import Edit
 from ndex_raw.equipment import Equipment
 from ndex_raw.main import main
 from ndex_raw.recipes import profile_only
-from ndex_raw.tests.sensor import write_dng
+from ndex_raw.tests.sensor import needs_exiftool, write_dng
 
 
 class OpticsTests(unittest.TestCase):
@@ -160,6 +160,7 @@ class OpticsTests(unittest.TestCase):
         reduced = engine.render(engine.preview_source(data, 192), edit, bits=16, lens=self.raw)
         np.testing.assert_allclose(reduced, full[::2, ::2], atol=110)
 
+    @needs_exiftool
     def test_headless_export_respects_each_switch_and_original(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, LOCALAPPDATA=tmp):
             path = Path(tmp) / "광학 교정.dng"

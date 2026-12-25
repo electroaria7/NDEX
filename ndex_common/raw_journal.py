@@ -1,6 +1,7 @@
 """Append-only RAW progress. Launcher imports abandoned logs into Job Results."""
 import json
 import os
+from pathlib import Path
 import sys
 from uuid import uuid4
 
@@ -63,6 +64,7 @@ class Journal:
         self.job = job
         self.path = data_dir() / "RAW" / "jobs" / (job["context"]["journal"] + ".log")
         self.slots = iter(i for i, item in enumerate(job["items"]) if item["status"] == "pending")
+        self.slot = None
         self.saved = False
 
     def __enter__(self):
@@ -76,8 +78,16 @@ class Journal:
             raise
         return self
 
+    def attempt(self, destination):
+        """Name the output before writing it. Exports appear complete or not at all,
+        so the file then proves the result if the process ends before complete()."""
+        if self.slot is None:
+            self.slot = next(self.slots)
+        _append(self.stream, [self.slot, dict(attempt=str(destination))])
+
     def complete(self, item):
-        slot = next(self.slots)
+        slot = next(self.slots) if self.slot is None else self.slot
+        self.slot = None
         self.job["items"][slot].update(item)
         _append(self.stream, [slot, item])
 
@@ -110,6 +120,10 @@ def recover_interrupted():
                     if line.endswith(b"\n"):
                         slot, item = json.loads(line)
                         job["items"][slot].update(item)
+                for item in job["items"]:
+                    named = item.pop("attempt", None)
+                    if item["status"] == "pending" and named and Path(named).is_file():
+                        item.update(status="exported", destination=named)
                 if not any(r.context.get("journal") == path.stem
                            for r in iter_reports(apps=("raw",), types=("export",))):
                     if not _finish(job, True):

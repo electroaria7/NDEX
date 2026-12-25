@@ -97,6 +97,90 @@ class AppFlowTests(unittest.TestCase):
         self.assertEqual(state.selected_path, state.sources[1].path)
         self.assertEqual(self.window.thumbnail_view.currentRow(), 1)
 
+    def test_project_with_a_deleted_photo_opens_the_rest(self):
+        folder = self.root / "shoot"
+        folder.mkdir()
+        for name in ("a.png", "b.png", "c.png"):
+            Image.new("RGB", (72, 48), "red").save(folder / name)
+        self.controller.import_paths([folder])
+        state = self.controller.state
+        self._wait_until(lambda: len(state.sources) == 3)
+        self.controller.select(state.sources[2].path)
+        self.window.scale_spin.setValue(72)
+        saved = folder / "layout.ndexframe"
+        self.window._save_project(saved)
+        (folder / "a.png").unlink()
+        self.window.scale_spin.setValue(96)
+        self.window.restore_project(saved)
+        self.assertIn("1", self.window.statusBar().currentMessage())
+        self._wait_until(lambda: len(state.sources) == 2 and self.window.scale_spin.value() == 72)
+        self.assertEqual([s.path.name for s in state.sources], ["b.png", "c.png"])
+        self.assertEqual(state.selected_path.name, "c.png")
+        # The whole folder moved together with its project file.
+        moved = self.root / "moved"
+        folder.rename(moved)
+        self.window.scale_spin.setValue(96)
+        self.window.restore_project(moved / "layout.ndexframe")
+        self._wait_until(lambda: state.sources and state.sources[0].path.parent.name == "moved"
+                         and self.window.scale_spin.value() == 72)
+        self.assertEqual([s.path.name for s in state.sources], ["b.png", "c.png"])
+
+    def test_missing_project_photos_can_be_located_left_out_or_cancelled(self):
+        from PySide6.QtWidgets import QMessageBox
+
+        class Box:
+            Icon, ButtonRole, StandardButton = QMessageBox.Icon, QMessageBox.ButtonRole, QMessageBox.StandardButton
+            answers, texts, offered = [], [], []
+
+            def __init__(self, parent):
+                self.buttons = {}
+
+            def addButton(self, label, role=None):
+                self.buttons[label] = object()
+                return self.buttons[label]
+
+            def setText(self, text):
+                Box.texts.append(text)
+
+            def exec(self):
+                Box.offered.append([k for k in self.buttons if isinstance(k, str)])
+
+            def clickedButton(self):
+                return self.buttons.get(Box.answers.pop(0))
+
+            setIcon = setWindowTitle = setInformativeText = lambda self, value: None
+
+        old, new = self.root.resolve() / "old", self.root.resolve() / "new"  # as the importer spells them
+        chosen = new / ".." / "new"  # a dialog may spell the folder another way, as on a mapped drive
+        old.mkdir()
+        for name in ("a.png", "b.png"):
+            Image.new("RGB", (72, 48), "red").save(old / name)
+        self.controller.import_paths([old])
+        state = self.controller.state
+        self._wait_until(lambda: len(state.sources) == 2)
+        saved = self.root / "layout.ndexframe"
+        self.window._save_project(saved)
+        old.rename(new)
+        self.window.set_interactive_dialogs(True)
+        with patch("ndex_frame.ui.main_window.QMessageBox", Box), \
+                patch("ndex_frame.ui.main_window.QFileDialog.getExistingDirectory", return_value=str(chosen)) as ask:
+            Box.answers = [QMessageBox.StandardButton.Cancel]
+            self.window.restore_project(saved)
+            self.assertEqual(state.sources[0].path.parent, old)
+            self.assertEqual(Box.offered, [["Locate folder…"]])  # nothing left to open without them
+            Box.answers = ["Locate folder…"]
+            self.window.restore_project(saved)
+            self._wait_until(lambda: state.sources and state.sources[0].path.parent == new)
+            self.assertEqual(ask.call_count, 1)
+            (new / "a.png").unlink()
+            Box.answers = ["Locate folder…", "Open the rest"]
+            self.window.restore_project(saved)
+            self._wait_until(lambda: [s.path.name for s in state.sources] == ["b.png"])
+            self.assertEqual(Box.offered[-1], ["Locate folder…", "Open the rest"])
+        self.assertIn("2 of 2", Box.texts[0])
+        self.assertIn("1 of 2", Box.texts[-1])
+        self.window.set_interactive_dialogs(False)
+
     def test_import_override_preflight_rename_and_export_all(self) -> None:
         source_dir = self.root / "masters"
         output_dir = self.root / "output"

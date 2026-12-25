@@ -182,15 +182,55 @@ class MainWindow(QMainWindow):
         if self._busy or self.pending_retry or self.controller._export_thread is not None:
             return
         try:
-            project = load(path)
-            if any(not p.is_file() for p in project.paths):
-                self.show_nonfatal_error(_("Could not restore all project photos. Reconnect the source drive."))
-                return
+            project = self._find_project_photos(load(path).located(Path(path).resolve().parent))
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
             self.show_nonfatal_error(_("Could not open project: {error}").format(error=exc))
             return
+        if project is None:
+            return
         self.handoff_path = handoff
         self.controller.import_paths(project.paths, project=project)
+
+    def _find_project_photos(self, project):
+        """Open what exists. The user may point at a moved folder or leave photos out."""
+        while True:
+            missing = project.missing()
+            if not missing:
+                return project
+            if not self._interactive_dialogs:
+                rest = project.without(missing)
+                self.show_nonfatal_error(
+                    ngettext("{count} project photo was not found and was left out.",
+                             "{count} project photos were not found and were left out.",
+                             len(missing)).format(count=len(missing))
+                    if rest else _("Could not restore all project photos. Reconnect the source drive."))
+                return rest
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Warning)
+            box.setWindowTitle(_("Project photos not found"))
+            box.setText(ngettext("{count} of {total} project photo was not found.",
+                                 "{count} of {total} project photos were not found.",
+                                 len(missing)).format(count=len(missing), total=len(project.paths)))
+            box.setInformativeText(
+                _("First missing photo: {path}").format(path=missing[0]) + "\n\n"
+                + _("Locate the folder they moved to, or continue without them."))
+            locate = box.addButton(_("Locate folder…"), QMessageBox.ButtonRole.ActionRole)
+            rest = (box.addButton(_("Open the rest"), QMessageBox.ButtonRole.AcceptRole)
+                    if len(missing) < len(project.paths) else None)
+            box.addButton(QMessageBox.StandardButton.Cancel)
+            box.exec()
+            chosen = box.clickedButton()
+            if chosen is locate:
+                folder = QFileDialog.getExistingDirectory(self, _("Locate project photos"))
+                if folder:
+                    found = project.relocated(Path(folder))
+                    if found is project:
+                        self.show_nonfatal_error(_("No project photos were found in that folder."))
+                    project = found
+            elif rest is not None and chosen is rest:
+                return project.without(missing)
+            else:
+                return None
 
     def _save_project_as(self):
         name, _filter = QFileDialog.getSaveFileName(self, _("Save project as…"), "Frame.ndexframe",

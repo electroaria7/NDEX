@@ -57,7 +57,7 @@ def open_frame(outputs, launch=None):
         return False
 
 
-def _one(path, options, cancel):
+def _one(path, options, cancel, attempt=None):
     def check(*args):
         if cancel.is_set():
             raise CancelledError()
@@ -76,6 +76,8 @@ def _one(path, options, cancel):
     while dest.exists() or dest.is_symlink():
         number += 1
         dest = folder / f"{path.stem}_NDEX_{number}.{options.format}"
+    if attempt:
+        attempt(dest)
     return engine.export(pixels, edit, dest, gear, neural, quality=options.quality, edge=options.edge, check=check)
 
 
@@ -95,7 +97,7 @@ def run(paths, options, cancel=None, progress=None, *, previous=None):
                 try:
                     if progress:
                         progress(i, len(paths), path.name)
-                    output = _one(path, options, cancel)
+                    output = _one(path, options, cancel, journal.attempt)
                 except (CancelledError, KeyboardInterrupt):
                     cancel.set()
                     break
